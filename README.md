@@ -170,6 +170,16 @@ curl -s -X POST http://localhost:9000/auth/register \
 | `POST`   | `/auth/admin/clients`            | Registra novo client OAuth2 | HTTP Basic (`ROLE_AUTH_ADMIN`) |
 | `DELETE` | `/auth/admin/clients/{clientId}` | Revoga/remove um client     | HTTP Basic (`ROLE_AUTH_ADMIN`) |
 
+### Internas
+
+Exigem token com o escopo `applications:manage`, que só o `ms-workspace-management` recebe. Aceitam apenas `client_id` no formato `app-<uuid>`.
+
+| Método   | Rota                                        | Descrição                                        |
+|----------|---------------------------------------------|--------------------------------------------------|
+| `POST`   | `/internal/applications`                    | Cria o client de uma aplicação e gera o secret   |
+| `POST`   | `/internal/applications/{clientId}/secret`  | Gera um secret novo                              |
+| `DELETE` | `/internal/applications/{clientId}`         | Apaga o client                                   |
+
 ### Observabilidade
 
 | Método | Rota               | Descrição    | Auth    |
@@ -313,7 +323,7 @@ Registrados automaticamente ao subir. Idempotente — pula se já existir.
 | `clientId`                | Grant type                | Escopos                      | Secret                           |
 |---------------------------|---------------------------|------------------------------|----------------------------------|
 | `order-service`           | client_credentials        | `flags:read`                 | `order-service-secret`           |
-| `ms-workspace-management` | client_credentials        | `users:admin`                | `ms-workspace-management-secret` |
+| `ms-workspace-management` | client_credentials        | `users:admin`, `applications:manage` | `ms-workspace-management-secret` |
 | `ms-dashboard`            | client_credentials        | `flags:read`, `audit:read`   | `ms-dashboard-secret`            |
 | `bff-dashboard`           | authorization_code + PKCE, refresh_token, token-exchange | `openid`, `profile`, `email` | `bff-dashboard-secret` |
 | `dashboard-frontend`      | authorization_code + PKCE | `openid`, `profile`, `email` | — (PKCE, sem secret)             |

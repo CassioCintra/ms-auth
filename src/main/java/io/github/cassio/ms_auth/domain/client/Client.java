@@ -1,6 +1,7 @@
 package io.github.cassio.ms_auth.domain.client;
 
 import java.util.List;
+import java.util.UUID;
 
 public record Client(
     String id,
@@ -9,5 +10,6 @@ public record Client(
     List<String> grantTypes,
     List<String> scopes,
     List<String> redirectUris,
-    boolean requireProofKey
+    boolean requireProofKey,
+    UUID workspaceId
 ) {}

@@ -1,5 +1,6 @@
 package io.github.cassio.ms_auth.adapter.out.persistence;
 
+import io.github.cassio.ms_auth.config.TokenCustomizerConfig;
 import io.github.cassio.ms_auth.domain.client.Client;
 import io.github.cassio.ms_auth.application.port.out.ClientRepository;
 import lombok.RequiredArgsConstructor;
@@ -29,9 +30,7 @@ public class ClientPersistenceAdapter implements ClientRepository {
             .clientId(client.clientId())
             .clientSecret(client.encodedSecret())
             .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
-            .clientSettings(ClientSettings.builder()
-                .requireProofKey(client.requireProofKey())
-                .build());
+            .clientSettings(settingsOf(client));
 
         client.grantTypes().stream()
             .map(AuthorizationGrantType::new)
@@ -42,6 +41,21 @@ public class ClientPersistenceAdapter implements ClientRepository {
 
         registeredClientRepository.save(builder.build());
         log.debug("OAuth2 client persisted: clientId={} id={}", client.clientId(), client.id());
+    }
+
+    private static ClientSettings settingsOf(Client client) {
+        var settings = ClientSettings.builder().requireProofKey(client.requireProofKey());
+        if (client.workspaceId() != null) {
+            settings.setting(TokenCustomizerConfig.WORKSPACE_ID_SETTING, client.workspaceId().toString());
+        }
+        return settings.build();
+    }
+
+    @Override
+    public void updateSecret(String clientId, String encodedSecret) {
+        registeredClientRepository.save(RegisteredClient.from(registeredClientRepository.findByClientId(clientId))
+            .clientSecret(encodedSecret)
+            .build());
     }
 
     @Override

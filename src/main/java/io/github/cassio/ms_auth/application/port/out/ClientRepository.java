@@ -8,5 +8,7 @@ public interface ClientRepository {
 
     boolean exists(String clientId);
 
+    void updateSecret(String clientId, String encodedSecret);
+
     void deleteByClientId(String clientId);
 }
