@@ -23,7 +23,7 @@ import static org.mockito.Mockito.mock;
 class TokenCustomizerConfigTest {
 
     OAuth2TokenCustomizer<JwtEncodingContext> sut = new TokenCustomizerConfig().tokenCustomizer(
-        new TokenAudienceProperties(Map.of("flags:read", "consul", "flags:write", "consul")), mock(UserRepository.class));
+        new TokenAudienceProperties(Map.of("flags:read", "consul", "flags:write", "consul")), mock(UserRepository.class), mock(WorkspaceTokenClaims.class));
 
     @Test
     void shouldReplaceAudienceWithMappedResourceForFlagScopes() {

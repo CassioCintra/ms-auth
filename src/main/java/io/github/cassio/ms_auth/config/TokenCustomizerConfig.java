@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
+import org.springframework.security.oauth2.server.authorization.authentication.OAuth2TokenExchangeAuthenticationToken;
 import org.springframework.security.oauth2.server.authorization.token.JwtEncodingContext;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenCustomizer;
 
@@ -23,7 +24,9 @@ public class TokenCustomizerConfig {
     public static final String WORKSPACE_ID_SETTING = "settings.client.workspace-id";
 
     @Bean
-    OAuth2TokenCustomizer<JwtEncodingContext> tokenCustomizer(TokenAudienceProperties audienceProperties, UserRepository userRepository) {
+    OAuth2TokenCustomizer<JwtEncodingContext> tokenCustomizer(TokenAudienceProperties audienceProperties,
+                                                              UserRepository userRepository,
+                                                              WorkspaceTokenClaims workspaceTokenClaims) {
         return context -> {
             if (!OAuth2TokenType.ACCESS_TOKEN.equals(context.getTokenType())) {
                 return;
@@ -43,6 +46,9 @@ public class TokenCustomizerConfig {
             if (AuthorizationGrantType.CLIENT_CREDENTIALS.equals(context.getAuthorizationGrantType())
                     && context.getRegisteredClient().getClientSettings().getSetting(WORKSPACE_ID_SETTING) instanceof String workspaceId) {
                 context.getClaims().claim(WORKSPACE_ID_CLAIM, workspaceId);
+            }
+            if (context.getAuthorizationGrant() instanceof OAuth2TokenExchangeAuthenticationToken exchange) {
+                workspaceTokenClaims.addTo(context.getClaims(), exchange);
             }
             if (context.getPrincipal() instanceof UsernamePasswordAuthenticationToken) {
                 userRepository.findByUsername(context.getPrincipal().getName()).ifPresent(user -> context.getClaims()
