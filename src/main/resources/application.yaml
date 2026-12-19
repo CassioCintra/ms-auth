@@ -26,6 +26,7 @@ spring:
 
 auth:
   issuer-uri: ${AUTH_ISSUER_URI:http://localhost:9000}
+  signing-key: ${AUTH_SIGNING_KEY:}
   bootstrap:
     admin:
       username: ${AUTH_BOOTSTRAP_ADMIN_USERNAME:}
