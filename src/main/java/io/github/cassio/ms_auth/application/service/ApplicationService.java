@@ -32,7 +32,7 @@ public class ApplicationService implements ManageApplicationUseCase {
         String secret = newSecret();
         clientRepository.save(new Client(UUID.randomUUID().toString(), command.clientId(),
                 passwordEncoder.encode(secret), GRANT_TYPES, SCOPES, List.of(), false, command.workspaceId()));
-        log.info("Application created: clientId={} workspaceId={}", command.clientId(), command.workspaceId());
+        log.debug("Application client persisted [clientId={}, workspaceId={}]", command.clientId(), command.workspaceId());
         return secret;
     }
 
@@ -41,7 +41,7 @@ public class ApplicationService implements ManageApplicationUseCase {
         requireClient(clientId);
         String secret = newSecret();
         clientRepository.updateSecret(clientId, passwordEncoder.encode(secret));
-        log.info("Application secret renewed: clientId={}", clientId);
+        log.debug("Application client secret replaced [clientId={}]", clientId);
         return secret;
     }
 
@@ -49,7 +49,7 @@ public class ApplicationService implements ManageApplicationUseCase {
     public void revoke(String clientId) {
         requireClient(clientId);
         clientRepository.deleteByClientId(clientId);
-        log.info("Application revoked: clientId={}", clientId);
+        log.debug("Application client deleted [clientId={}]", clientId);
     }
 
     private void requireClient(String clientId) {

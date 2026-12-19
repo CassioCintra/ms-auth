@@ -22,7 +22,7 @@ public class ClientService implements RegisterClientUseCase {
 
     @Override
     public RegisteredClientView register(RegisterClientCommand command) {
-        log.info("Registering OAuth2 client: clientId={} grantTypes={} scopes={}",
+        log.debug("Registering OAuth2 client [clientId={}, grantTypes={}, scopes={}]",
             command.clientId(), command.grantTypes(), command.scopes());
 
         Client client = new Client(
@@ -37,20 +37,20 @@ public class ClientService implements RegisterClientUseCase {
         );
         clientRepository.save(client);
 
-        log.info("OAuth2 client registered: clientId={} id={}", client.clientId(), client.id());
+        log.debug("OAuth2 client registered [clientId={}, id={}]", client.clientId(), client.id());
         return new RegisteredClientView(client.id(), client.clientId());
     }
 
     @Override
     public void revoke(String clientId) {
-        log.info("Revoking OAuth2 client: clientId={}", clientId);
+        log.debug("Revoking OAuth2 client [clientId={}]", clientId);
 
         if (!clientRepository.exists(clientId)) {
-            log.warn("Revoke denied — client not found: clientId={}", clientId);
+            log.warn("Client not found for revocation [clientId={}]", clientId);
             throw new ClientNotFoundException(clientId);
         }
 
         clientRepository.deleteByClientId(clientId);
-        log.info("OAuth2 client revoked: clientId={}", clientId);
+        log.debug("OAuth2 client revoked [clientId={}]", clientId);
     }
 }

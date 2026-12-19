@@ -44,7 +44,7 @@ public class ClientSeeder {
 
     private void registerMachineClient(String clientId, MachineClient client) {
         if (client.secret() == null || client.secret().isBlank()) {
-            log.warn("OAuth2 client skipped, no secret configured: clientId={}", clientId);
+            log.warn("OAuth2 client skipped, no secret configured [clientId={}]", clientId);
             return;
         }
         var existing = repository.findByClientId(clientId);
@@ -56,7 +56,7 @@ public class ClientSeeder {
                 .clientSettings(machineClientSettings(client))
                 .build();
         repository.save(registeredClient);
-        log.info("OAuth2 client {}: clientId={} scopes={} workspaceId={}",
+        log.info("OAuth2 client {} [clientId={}, scopes={}, workspaceId={}]",
                 existing == null ? "registered" : "updated", clientId, client.scopes(), client.workspaceId());
     }
 
@@ -71,13 +71,13 @@ public class ClientSeeder {
                 .clientSettings(ClientSettings.builder().requireProofKey(true).build())
                 .build();
         repository.save(registeredClient);
-        log.info("OAuth2 PKCE client {}: clientId={} redirectUri={}",
+        log.info("OAuth2 PKCE client {} [clientId={}, redirectUri={}]",
                 existing == null ? "registered" : "updated", clientId, client.redirectUri());
     }
 
     private void registerConfidentialClient(String clientId, ConfidentialClient client) {
         if (client.secret() == null || client.secret().isBlank()) {
-            log.warn("OAuth2 client skipped, no secret configured: clientId={}", clientId);
+            log.warn("OAuth2 client skipped, no secret configured [clientId={}]", clientId);
             return;
         }
         var existing = repository.findByClientId(clientId);
@@ -99,7 +99,7 @@ public class ClientSeeder {
                         .build())
                 .build();
         repository.save(registeredClient);
-        log.info("OAuth2 confidential client {}: clientId={} redirectUri={}",
+        log.info("OAuth2 confidential client {} [clientId={}, redirectUri={}]",
                 existing == null ? "registered" : "updated", clientId, client.redirectUri());
     }
 

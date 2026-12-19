@@ -20,19 +20,18 @@ public class UserController {
     @PostMapping("/auth/register")
     @ResponseStatus(HttpStatus.CREATED)
     public UserCreatedResponse register(@Valid @RequestBody RegisterUserRequest request) {
-        log.info("Self-registration: username={} email={}", request.username(), request.email());
+        log.info("Registering user [username={}]", request.username());
         UserCreatedResponse response = toResponse(createUserUseCase.create(toCommand(request)));
-        log.info("User registered via self-registration: username={}", response.username());
+        log.info("User registered [username={}]", response.username());
         return response;
     }
 
     @PostMapping("/auth/users")
     @ResponseStatus(HttpStatus.CREATED)
     public UserCreatedResponse createFromInvite(@Valid @RequestBody RegisterUserRequest request) {
-        log.info("User creation from invite (ms-workspace-management): username={} email={}",
-            request.username(), request.email());
+        log.info("Creating invited user [username={}]", request.username());
         UserCreatedResponse response = toResponse(createUserUseCase.create(toCommand(request)));
-        log.info("User created from invite: username={}", response.username());
+        log.info("Invited user created [username={}]", response.username());
         return response;
     }
 

@@ -6,6 +6,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2TokenExchangeAuthenticationToken;
@@ -39,8 +40,6 @@ public class TokenCustomizerConfig {
                 .sorted()
                 .toList();
             if (!audiences.isEmpty()) {
-                log.debug("Setting access token audience: scopes={} aud={}",
-                    context.getAuthorizedScopes(), audiences);
                 context.getClaims().audience(audiences);
             }
             if (AuthorizationGrantType.CLIENT_CREDENTIALS.equals(context.getAuthorizationGrantType())
@@ -55,6 +54,14 @@ public class TokenCustomizerConfig {
                     .claim("email", user.email())
                     .claim("name", user.fullName()));
             }
+            logIssuedToken(context);
         };
+    }
+
+    private static void logIssuedToken(JwtEncodingContext context) {
+        context.getClaims().claims(claims -> log.info(
+            "Access token issued [clientId={}, grantType={}, subject={}, workspaceId={}, scopes={}]",
+            context.getRegisteredClient().getClientId(), context.getAuthorizationGrantType().getValue(),
+            claims.get(JwtClaimNames.SUB), claims.get(WORKSPACE_ID_CLAIM), context.getAuthorizedScopes()));
     }
 }

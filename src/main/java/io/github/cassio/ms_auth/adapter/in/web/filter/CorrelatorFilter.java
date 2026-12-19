@@ -6,23 +6,34 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 @Slf4j
 @Component
+@Order(Ordered.HIGHEST_PRECEDENCE)
 public class CorrelatorFilter extends OncePerRequestFilter {
 
     public static final String HEADER = "X-Correlator";
     public static final String MDC_KEY = "correlator";
+    private static final Pattern ID_TOKEN_HINT = Pattern.compile("(id_token_hint=)[^&]*");
+    private static final String HEALTH_CHECK_PATH = "/actuator/health";
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return request.getRequestURI().equals(request.getContextPath() + HEALTH_CHECK_PATH);
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
-                                    FilterChain filterChain) {
+                                    FilterChain filterChain) throws ServletException, IOException {
         String correlator = request.getHeader(HEADER);
         boolean propagated = correlator != null && !correlator.isBlank();
         if (!propagated) {
@@ -45,6 +56,7 @@ public class CorrelatorFilter extends OncePerRequestFilter {
                     uri,
                     exception.getClass().getSimpleName(),
                     exception.getMessage());
+            throw exception;
         } finally {
             long duration = System.currentTimeMillis() - start;
             log.info("← {} {} [Status:{} | {}ms]", request.getMethod(), uri, response.getStatus(), duration);
@@ -55,6 +67,6 @@ public class CorrelatorFilter extends OncePerRequestFilter {
     private String buildUri(HttpServletRequest request) {
         String uri = request.getRequestURI();
         String query = request.getQueryString();
-        return query != null ? uri + "?" + query : uri;
+        return query != null ? uri + "?" + ID_TOKEN_HINT.matcher(query).replaceAll("$1***") : uri;
     }
 }

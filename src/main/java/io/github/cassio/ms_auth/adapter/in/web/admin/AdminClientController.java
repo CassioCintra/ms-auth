@@ -21,7 +21,7 @@ public class AdminClientController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ClientResponse register(@Valid @RequestBody RegisterClientRequest request) {
-        log.info("Register client request: clientId={} grantTypes={} scopes={}",
+        log.info("Registering client [clientId={}, grantTypes={}, scopes={}]",
             request.clientId(), request.grantTypes(), request.scopes());
 
         var view = registerClientUseCase.register(new RegisterClientCommand(
@@ -32,15 +32,15 @@ public class AdminClientController {
             request.redirectUris()
         ));
 
-        log.info("Client registered: clientId={} id={}", view.clientId(), view.id());
+        log.info("Client registered [clientId={}, id={}]", view.clientId(), view.id());
         return new ClientResponse(view.id(), view.clientId());
     }
 
     @DeleteMapping("/{clientId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void revoke(@PathVariable String clientId) {
-        log.info("Revoke client request: clientId={}", clientId);
+        log.info("Revoking client [clientId={}]", clientId);
         registerClientUseCase.revoke(clientId);
-        log.info("Client revoked: clientId={}", clientId);
+        log.info("Client revoked [clientId={}]", clientId);
     }
 }

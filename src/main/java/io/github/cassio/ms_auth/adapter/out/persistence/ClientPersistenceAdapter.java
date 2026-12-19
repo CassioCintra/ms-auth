@@ -23,7 +23,7 @@ public class ClientPersistenceAdapter implements ClientRepository {
 
     @Override
     public void save(Client client) {
-        log.debug("Persisting OAuth2 client: clientId={} grantTypes={} scopes={} pkce={}",
+        log.debug("Persisting OAuth2 client [clientId={}, grantTypes={}, scopes={}, pkce={}]",
             client.clientId(), client.grantTypes(), client.scopes(), client.requireProofKey());
 
         var builder = RegisteredClient.withId(client.id())
@@ -40,7 +40,7 @@ public class ClientPersistenceAdapter implements ClientRepository {
         client.redirectUris().forEach(builder::redirectUri);
 
         registeredClientRepository.save(builder.build());
-        log.debug("OAuth2 client persisted: clientId={} id={}", client.clientId(), client.id());
+        log.debug("OAuth2 client persisted [clientId={}, id={}]", client.clientId(), client.id());
     }
 
     private static ClientSettings settingsOf(Client client) {
@@ -65,9 +65,9 @@ public class ClientPersistenceAdapter implements ClientRepository {
 
     @Override
     public void deleteByClientId(String clientId) {
-        log.debug("Deleting OAuth2 client: clientId={}", clientId);
+        log.debug("Deleting OAuth2 client [clientId={}]", clientId);
         int rows = jdbcTemplate.update(
             "DELETE FROM oauth2_registered_client WHERE client_id = ?", clientId);
-        log.debug("OAuth2 client deleted: clientId={} rows={}", clientId, rows);
+        log.debug("OAuth2 client deleted [clientId={}, rows={}]", clientId, rows);
     }
 }

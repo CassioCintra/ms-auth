@@ -21,11 +21,9 @@ public class UserRegistrationService implements CreateUserUseCase {
 
     @Override
     public UserCreatedView create(CreateUserCommand command) {
-        log.info("Creating user: username={} email={}", command.username(), command.email());
-
+        log.debug("Checking e-mail availability [username={}]", command.username());
         userRepository.findByEmail(command.email()).ifPresent(existing -> {
-            log.warn("Registration blocked — email already in use: email={} attempted username={}",
-                command.email(), command.username());
+            log.warn("Registration refused, email already in use [username={}]", command.username());
             throw new UserAlreadyExistsException(command.email());
         });
 
@@ -39,7 +37,6 @@ public class UserRegistrationService implements CreateUserUseCase {
         );
         userRepository.save(user);
 
-        log.info("User created: username={} email={}", user.username(), user.email());
         return new UserCreatedView(user.username(), user.email());
     }
 }

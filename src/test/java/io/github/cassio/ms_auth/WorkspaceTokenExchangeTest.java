@@ -6,10 +6,13 @@ import io.github.cassio.ms_auth.application.port.in.CreateUserUseCase.CreateUser
 import io.github.cassio.ms_auth.application.port.out.WorkspaceRoleRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -161,6 +164,26 @@ class WorkspaceTokenExchangeTest {
         assertThat(session.isInvalid()).isTrue();
         expectError(refresh(read("refresh_token")), "invalid_grant");
         expectError(exchange(read("access_token")).param("audience", WORKSPACE.toString()), "invalid_grant");
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void shouldLogTheExchangeTheRevocationAndTheLogoutWithoutTheTokens(CapturedOutput output) throws Exception {
+        when(workspaceRoleRepository.findRole(any(), any())).thenReturn(Optional.of("ADMIN"), Optional.empty());
+        var username = jwtDecoder.decode(read("access_token")).getSubject();
+
+        body(exchange(read("access_token")).param("audience", WORKSPACE.toString()));
+        expectError(exchange(read("access_token")).param("audience", WORKSPACE.toString()), "access_denied");
+        mockMvc.perform(post("/oauth2/revoke").with(httpBasic("test-bff", SECRET)).param("token", read("refresh_token")));
+        mockMvc.perform(get("/connect/logout").session(session)
+                .queryParam("id_token_hint", read("id_token")).queryParam("client_id", "test-bff"));
+
+        assertThat(output)
+                .contains("grantType=urn:ietf:params:oauth:grant-type:token-exchange, subject=" + username + ", workspaceId=" + WORKSPACE)
+                .contains("Token refused [clientId=test-bff, grantType=urn:ietf:params:oauth:grant-type:token-exchange, error=access_denied]")
+                .contains("Token revoked [clientId=test-bff]")
+                .contains("Logout [username=" + username + "]")
+                .doesNotContain(read("access_token"), read("refresh_token"), read("id_token"));
     }
 
     private String authorizationCode() throws Exception {
