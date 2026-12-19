@@ -44,7 +44,7 @@ adapter/
       entity/      ← UserEntity (@ElementCollection para authorities)
       UserJpaRepository, UserPersistenceAdapter
       ClientPersistenceAdapter (via JdbcRegisteredClientRepository)
-      AuthUserDetailsService, UserDetailsAdapter
+      AuthUserDetailsService
 
 config/
   SecurityConfig         ← filter chains, JWK, JwtDecoder, beans OAuth2
@@ -206,12 +206,12 @@ Usado pelo `dashboard-frontend`.
    ↓ AuthUserDetailsService.loadUserByUsername()
    ↓ UserRepository → UserPersistenceAdapter → UserJpaRepository
    ↓ BCryptPasswordEncoder.matches(senha, hash)
-   ↓ Retorna UserDetailsAdapter (implementa UserDetails)
+   ↓ Retorna o User do Spring Security, que a autorização gravada no banco consegue reler
 
 4. Autenticado → Spring emite authorization_code → redireciona para callback
 
 5. Browser troca code → POST /oauth2/token
-   ↓ OAuth2TokenCustomizer injeta email e name no access_token
+   ↓ OAuth2TokenCustomizer busca email e name do usuário e injeta no access_token
    → { access_token, refresh_token, id_token, expires_in }
 ```
 
