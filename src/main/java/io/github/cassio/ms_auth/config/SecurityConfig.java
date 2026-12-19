@@ -68,12 +68,13 @@ public class SecurityConfig {
     SecurityFilterChain defaultSecurityFilterChain(HttpSecurity http) throws Exception {
         http
             .csrf(csrf -> csrf
-                .ignoringRequestMatchers("/auth/admin/**", "/auth/register", "/auth/users"))
+                .ignoringRequestMatchers("/auth/admin/**", "/auth/register", "/auth/users", "/internal/**"))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/health").permitAll()
                 .requestMatchers("/v3/api-docs/**", "/v3/api-docs*", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .requestMatchers("/auth/register").permitAll()
                 .requestMatchers("/auth/users").hasAuthority("SCOPE_users:admin")
+                .requestMatchers("/internal/**").hasAuthority("SCOPE_applications:manage")
                 .requestMatchers("/auth/admin/**").hasAuthority("ROLE_AUTH_ADMIN")
                 .anyRequest().authenticated())
             .oauth2ResourceServer(rs -> rs.jwt(Customizer.withDefaults()))

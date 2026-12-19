@@ -32,7 +32,8 @@ public class ClientService implements RegisterClientUseCase {
             command.grantTypes(),
             command.scopes(),
             command.redirectUris() != null ? command.redirectUris() : List.of(),
-            false
+            false,
+            null
         );
         clientRepository.save(client);
 
