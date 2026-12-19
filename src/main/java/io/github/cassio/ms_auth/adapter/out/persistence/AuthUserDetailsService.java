@@ -3,6 +3,7 @@ package io.github.cassio.ms_auth.adapter.out.persistence;
 import io.github.cassio.ms_auth.application.port.out.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -23,7 +24,11 @@ public class AuthUserDetailsService implements UserDetailsService {
             .map(user -> {
                 log.info("Credentials loaded: username={} roles={} enabled={}",
                     user.username(), user.authorities(), user.enabled());
-                return (UserDetails) new UserDetailsAdapter(user);
+                return User.withUsername(user.username())
+                    .password(user.password())
+                    .disabled(!user.enabled())
+                    .authorities(user.authorities().toArray(String[]::new))
+                    .build();
             })
             .orElseThrow(() -> {
                 log.warn("Authentication attempt for unknown user: username={}", username);

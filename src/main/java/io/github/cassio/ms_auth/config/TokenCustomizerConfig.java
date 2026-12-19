@@ -1,6 +1,6 @@
 package io.github.cassio.ms_auth.config;
 
-import io.github.cassio.ms_auth.adapter.out.persistence.UserDetailsAdapter;
+import io.github.cassio.ms_auth.application.port.out.UserRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -23,7 +23,7 @@ public class TokenCustomizerConfig {
     public static final String WORKSPACE_ID_SETTING = "settings.client.workspace-id";
 
     @Bean
-    OAuth2TokenCustomizer<JwtEncodingContext> tokenCustomizer(TokenAudienceProperties audienceProperties) {
+    OAuth2TokenCustomizer<JwtEncodingContext> tokenCustomizer(TokenAudienceProperties audienceProperties, UserRepository userRepository) {
         return context -> {
             if (!OAuth2TokenType.ACCESS_TOKEN.equals(context.getTokenType())) {
                 return;
@@ -44,13 +44,10 @@ public class TokenCustomizerConfig {
                     && context.getRegisteredClient().getClientSettings().getSetting(WORKSPACE_ID_SETTING) instanceof String workspaceId) {
                 context.getClaims().claim(WORKSPACE_ID_CLAIM, workspaceId);
             }
-            if (context.getPrincipal() instanceof UsernamePasswordAuthenticationToken auth
-                    && auth.getPrincipal() instanceof UserDetailsAdapter details) {
-                log.debug("Enriching access token with user claims: username={} email={}",
-                    details.authUser().username(), details.authUser().email());
-                context.getClaims()
-                    .claim("email", details.authUser().email())
-                    .claim("name", details.authUser().fullName());
+            if (context.getPrincipal() instanceof UsernamePasswordAuthenticationToken) {
+                userRepository.findByUsername(context.getPrincipal().getName()).ifPresent(user -> context.getClaims()
+                    .claim("email", user.email())
+                    .claim("name", user.fullName()));
             }
         };
     }

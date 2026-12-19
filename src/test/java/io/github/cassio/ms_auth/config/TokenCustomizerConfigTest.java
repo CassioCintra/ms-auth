@@ -1,5 +1,6 @@
 package io.github.cassio.ms_auth.config;
 
+import io.github.cassio.ms_auth.application.port.out.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
@@ -17,11 +18,12 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 class TokenCustomizerConfigTest {
 
     OAuth2TokenCustomizer<JwtEncodingContext> sut = new TokenCustomizerConfig().tokenCustomizer(
-        new TokenAudienceProperties(Map.of("flags:read", "consul", "flags:write", "consul")));
+        new TokenAudienceProperties(Map.of("flags:read", "consul", "flags:write", "consul")), mock(UserRepository.class));
 
     @Test
     void shouldReplaceAudienceWithMappedResourceForFlagScopes() {
