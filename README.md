@@ -31,7 +31,7 @@ domain/
 
 application/
   port/in/   ← RegisterClientUseCase, CreateUserUseCase
-  port/out/  ← UserRepository, ClientRepository
+  port/out/  ← UserRepository, ClientRepository, WorkspaceRoleRepository
   service/   ← ClientService, UserRegistrationService
 
 adapter/
@@ -45,10 +45,12 @@ adapter/
       UserJpaRepository, UserPersistenceAdapter
       ClientPersistenceAdapter (via JdbcRegisteredClientRepository)
       AuthUserDetailsService
+    workspace/   ← WorkspaceRoleHttpAdapter (consulta o papel no ms-workspace-management)
 
 config/
   SecurityConfig         ← filter chains, JWK, JwtDecoder, beans OAuth2
   TokenCustomizerConfig  ← injeta email e name no access token e define o aud pelos escopos (auth.audiences)
+  WorkspaceTokenClaims   ← na troca de token, confere o papel e injeta workspace_id e role
 
 infra/
   ClientSeeder  ← registra ou atualiza os clients OAuth2 de auth.bootstrap ao subir
@@ -145,12 +147,13 @@ curl -s -X POST http://localhost:9000/auth/register \
 
 | Método | Rota                                | Descrição                                                    | Auth               |
 |--------|-------------------------------------|--------------------------------------------------------------|--------------------|
-| `POST` | `/oauth2/token`                     | Emite tokens (client_credentials, authorization_code, refresh_token) | client credentials |
+| `POST` | `/oauth2/token`                     | Emite tokens (client_credentials, authorization_code, refresh_token, token-exchange) | client credentials |
 | `GET`  | `/oauth2/authorize`                 | Inicia fluxo Authorization Code                              | —                  |
 | `GET`  | `/oauth2/jwks`                      | Chave pública RSA para validação offline de JWT              | público            |
 | `GET`  | `/.well-known/openid-configuration` | Discovery OIDC                                               | público            |
 | `POST` | `/oauth2/introspect`                | Introspecção de token                                        | client credentials |
 | `POST` | `/oauth2/revoke`                    | Revogação de token                                           | client credentials |
+| `GET`  | `/connect/logout`                   | Encerra a sessão de login (`id_token_hint`)                  | —                  |
 | `GET`  | `/userinfo`                         | Claims do usuário autenticado (OIDC)                         | Bearer token       |
 
 ### Usuários (customizado)
@@ -216,6 +219,31 @@ Usado pelo `dashboard-frontend`.
 ```
 
 > **OAuth 2.1 remove grant_type=password.** Login de usuário é sempre via Authorization Code + PKCE.
+
+### Fluxo 2b — Token por workspace (`bff-dashboard`)
+
+O login do `bff-dashboard` segue o fluxo 2, com secret além do PKCE, e devolve um token de identidade, sem workspace. Ao entrar ou trocar de workspace, o BFF troca esse token (RFC 8693):
+
+```
+POST /oauth2/token
+  Authorization: Basic <bff-dashboard:secret>
+  grant_type=urn:ietf:params:oauth:grant-type:token-exchange
+  subject_token=<token de identidade>
+  subject_token_type=urn:ietf:params:oauth:token-type:access_token
+  audience=<id do workspace>
+
+  ↓ GET {WORKSPACE_MANAGEMENT_URL}/workspaces/{id}/me com o token da própria pessoa
+  → access_token de 5 min com workspace_id e role
+```
+
+| Erro                      | Motivo                                                       |
+|---------------------------|--------------------------------------------------------------|
+| `access_denied`           | a pessoa não é membro do workspace                           |
+| `invalid_target`          | `audience` não é exatamente um id de workspace               |
+| `invalid_request`         | o token apresentado já pertence a um workspace               |
+| `temporarily_unavailable` | não foi possível consultar o papel                           |
+
+O refresh token vale 30 min e é trocado a cada uso. A renovação também devolve um `id_token` novo, e só o mais recente encerra a sessão no logout. **Logout:** `POST /oauth2/revoke` com o refresh token e, no navegador, `GET /connect/logout` com o `id_token_hint`. Um token de workspace já emitido vale até vencer.
 
 ### Fluxo 3 — Validação de token pelos demais serviços
 
@@ -287,6 +315,7 @@ Registrados automaticamente ao subir. Idempotente — pula se já existir.
 | `order-service`           | client_credentials        | `flags:read`                 | `order-service-secret`           |
 | `ms-workspace-management` | client_credentials        | `users:admin`                | `ms-workspace-management-secret` |
 | `ms-dashboard`            | client_credentials        | `flags:read`, `audit:read`   | `ms-dashboard-secret`            |
+| `bff-dashboard`           | authorization_code + PKCE, refresh_token, token-exchange | `openid`, `profile`, `email` | `bff-dashboard-secret` |
 | `dashboard-frontend`      | authorization_code + PKCE | `openid`, `profile`, `email` | — (PKCE, sem secret)             |
 
 ---
@@ -305,6 +334,8 @@ Para fluxos com usuário autenticado (`authorization_code`), o `OAuth2TokenCusto
   "exp":   1780243813
 }
 ```
+
+Na troca de token por workspace, entram também `workspace_id` e `role`.
 
 Para `client_credentials` (sem usuário), apenas claims padrão OAuth2: `sub`, `aud`, `scope`, `iss`, `exp`.
 
@@ -330,6 +361,9 @@ spring:
 
 auth:
   issuer-uri: ${AUTH_ISSUER_URI:http://localhost:9000}
+  workspace-management:
+    url: ${WORKSPACE_MANAGEMENT_URL:http://localhost:8082/users/v1}
+    timeout: 3s
 
 server:
   port: 9000
