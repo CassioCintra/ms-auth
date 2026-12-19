@@ -2,6 +2,7 @@ package io.github.cassio.ms_auth.adapter.out.workspace;
 
 import io.github.cassio.ms_auth.application.port.out.WorkspaceRoleRepository;
 import io.github.cassio.ms_auth.config.WorkspaceManagementProperties;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -11,6 +12,7 @@ import org.springframework.web.client.RestClient;
 import java.util.Optional;
 import java.util.UUID;
 
+@Slf4j
 @Component
 @EnableConfigurationProperties(WorkspaceManagementProperties.class)
 public class WorkspaceRoleHttpAdapter implements WorkspaceRoleRepository {
@@ -29,6 +31,7 @@ public class WorkspaceRoleHttpAdapter implements WorkspaceRoleRepository {
 
     @Override
     public Optional<String> findRole(UUID workspaceId, String userAccessToken) {
+        log.debug("Looking up workspace role [workspaceId={}]", workspaceId);
         try {
             return Optional.ofNullable(restClient.get()
                             .uri("/workspaces/{id}/me", workspaceId)
@@ -37,6 +40,7 @@ public class WorkspaceRoleHttpAdapter implements WorkspaceRoleRepository {
                             .body(UserRole.class))
                     .map(UserRole::role);
         } catch (HttpClientErrorException.Forbidden notAMember) {
+            log.debug("User is not a member [workspaceId={}]", workspaceId);
             return Optional.empty();
         }
     }

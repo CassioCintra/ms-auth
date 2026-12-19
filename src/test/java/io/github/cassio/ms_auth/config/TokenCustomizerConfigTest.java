@@ -82,17 +82,20 @@ class TokenCustomizerConfigTest {
     private static JwtEncodingContext clientContext(AuthorizationGrantType grantType, JwtClaimsSet.Builder claims, String workspaceId) {
         var settings = ClientSettings.builder();
         if (workspaceId != null) settings.setting(TokenCustomizerConfig.WORKSPACE_ID_SETTING, workspaceId);
-        var client = RegisteredClient.withId("id").clientId("my-client")
-            .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
-            .authorizationGrantType(grantType)
-            .redirectUri("http://localhost/callback")
-            .clientSettings(settings.build())
-            .build();
         return JwtEncodingContext.with(JwsHeader.with(SignatureAlgorithm.RS256), claims)
             .tokenType(OAuth2TokenType.ACCESS_TOKEN)
             .authorizationGrantType(grantType)
-            .registeredClient(client)
+            .registeredClient(client(grantType, settings.build()))
             .authorizedScopes(Set.of("flags:read"))
+            .build();
+    }
+
+    private static RegisteredClient client(AuthorizationGrantType grantType, ClientSettings settings) {
+        return RegisteredClient.withId("id").clientId("my-client")
+            .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
+            .authorizationGrantType(grantType)
+            .redirectUri("http://localhost/callback")
+            .clientSettings(settings)
             .build();
     }
 
@@ -104,6 +107,8 @@ class TokenCustomizerConfigTest {
     private static JwtEncodingContext context(OAuth2TokenType type, JwtClaimsSet.Builder claims, Set<String> scopes) {
         return JwtEncodingContext.with(JwsHeader.with(SignatureAlgorithm.RS256), claims)
             .tokenType(type)
+            .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
+            .registeredClient(client(AuthorizationGrantType.CLIENT_CREDENTIALS, ClientSettings.builder().build()))
             .authorizedScopes(scopes)
             .build();
     }

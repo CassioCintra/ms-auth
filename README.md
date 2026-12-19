@@ -104,6 +104,7 @@ a configuração (secret, escopos e redirect URI), e um client de máquina sem s
 
 | Variável | Fallback local |
 |----------|----------------|
+| `AUTH_SIGNING_KEY` | vazio (gera uma chave temporária) |
 | `ORDER_SERVICE_CLIENT_SECRET` | `order-service-secret` |
 | `MS_WORKSPACE_MANAGEMENT_CLIENT_SECRET` | `ms-workspace-management-secret` |
 | `MS_DASHBOARD_CLIENT_SECRET` | `ms-dashboard-secret` |
@@ -201,7 +202,7 @@ POST /oauth2/token
 
   ↓ JdbcRegisteredClientRepository valida clientId + BCrypt(secret)
   ↓ Verifica escopos autorizados para o client
-  ↓ Emite JWT assinado com chave RSA em memória
+  ↓ Emite JWT assinado com a chave RSA
   → { access_token, token_type, expires_in, scope }
 ```
 
@@ -379,7 +380,9 @@ server:
   port: 9000
 ```
 
-> **Atenção — chave RSA:** gerada em memória a cada startup. Tokens emitidos antes de um restart tornam-se inválidos. Para produção, persistir o par de chaves via `KeyStore` ou secret manager.
+> **Chave de assinatura:** `AUTH_SIGNING_KEY` é o caminho de um arquivo PEM (PKCS#8, RSA de 2048 bits ou mais), criado com `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048`. O `kid` é derivado da chave. Sem a variável, uma chave temporária é gerada a cada início e os tokens de acesso emitidos antes deixam de valer. Com um arquivo inválido, o serviço não inicia.
+>
+> A sessão da tela de login fica em memória e termina quando o serviço reinicia, mesmo com a chave fixa.
 
 ---
 

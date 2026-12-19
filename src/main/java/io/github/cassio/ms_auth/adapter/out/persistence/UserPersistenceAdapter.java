@@ -19,18 +19,12 @@ public class UserPersistenceAdapter implements UserRepository {
 
     @Override
     public Optional<AuthUser> findByUsername(String username) {
-        log.debug("Querying user by username: {}", username);
-        Optional<AuthUser> result = userJpaRepository.findByUsername(username).map(UserEntity::toDomain);
-        log.debug("Query by username={}: {}", username, result.isPresent() ? "found" : "not found");
-        return result;
+        return userJpaRepository.findByUsername(username).map(UserEntity::toDomain);
     }
 
     @Override
     public Optional<AuthUser> findByEmail(String email) {
-        log.debug("Querying user by email: {}", email);
-        Optional<AuthUser> result = userJpaRepository.findByEmail(email).map(UserEntity::toDomain);
-        log.debug("Query by email={}: {}", email, result.isPresent() ? "found" : "not found");
-        return result;
+        return userJpaRepository.findByEmail(email).map(UserEntity::toDomain);
     }
 
     @Override
@@ -40,9 +34,8 @@ public class UserPersistenceAdapter implements UserRepository {
 
     @Override
     public void save(AuthUser user) {
-        log.debug("Persisting user: username={} roles={}", user.username(), user.authorities());
         userJpaRepository.save(UserEntity.from(user));
-        log.debug("User persisted: username={}", user.username());
+        log.debug("User persisted [username={}, roles={}]", user.username(), user.authorities());
     }
 
     @Override
@@ -57,6 +50,6 @@ public class UserPersistenceAdapter implements UserRepository {
         entity.getAuthorities().clear();
         entity.getAuthorities().addAll(user.authorities());
         userJpaRepository.save(entity);
-        log.debug("User updated: username={} roles={}", user.username(), user.authorities());
+        log.debug("User updated [username={}, roles={}]", user.username(), user.authorities());
     }
 }
