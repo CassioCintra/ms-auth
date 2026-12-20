@@ -271,7 +271,7 @@ POST /auth/register                      ← público, sem auth
   { username, email, password, fullName }
 
   ↓ UserController → CreateUserUseCase
-  ↓ UserRegistrationService verifica email duplicado (409 se existir)
+  ↓ UserRegistrationService verifica username e email duplicados (409 se existirem)
   ↓ BCrypt(password) → UserRepository.save()
   → 201 { username, email }
 ```
@@ -379,6 +379,11 @@ server:
 > **Chave de assinatura:** `AUTH_SIGNING_KEY` é o caminho de um arquivo PEM (PKCS#8, RSA de 2048 bits ou mais), criado com `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048`. O `kid` é derivado da chave. Sem a variável, uma chave temporária é gerada a cada início e os tokens de acesso emitidos antes deixam de valer. Com um arquivo inválido, o serviço não inicia.
 
 ---
+
+### No cluster
+
+As variáveis que não são segredo ficam em `k8s/common.env` e são publicadas junto com a imagem. Para mudar só um valor, use um commit
+`fix` ou `feat`; os outros tipos não geram versão. Senhas, secrets e a chave de assinatura vêm dos Secrets do cluster.
 
 ## Testes
 

@@ -3,10 +3,14 @@ package io.github.cassio.ms_auth.adapter.out.persistence;
 import io.github.cassio.ms_auth.TestcontainersConfiguration;
 import io.github.cassio.ms_auth.adapter.out.persistence.entity.UserEntity;
 import io.github.cassio.ms_auth.domain.user.AuthUser;
+import io.github.cassio.ms_auth.domain.user.UserAlreadyExistsException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +20,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @Testcontainers(disabledWithoutDocker = true)
 @Import(TestcontainersConfiguration.class)
@@ -75,6 +80,25 @@ class UserPersistenceAdapterTest {
         assertThat(saved).isPresent();
         assertThat(saved.get().getAuthorities())
             .containsExactlyInAnyOrder("ROLE_USER", "ROLE_AUTH_ADMIN");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"dave_test,other@example.com", "other_test,dave_test@example.com"})
+    void shouldRefuseTheUserWhenUsernameOrEmailWasTakenMeanwhile(String username, String email) {
+        sut.save(user("dave_test", "dave_test@example.com"));
+
+        assertThatThrownBy(() -> sut.save(user(username, email)))
+            .isInstanceOf(UserAlreadyExistsException.class);
+    }
+
+    @Test
+    void shouldNotReportADuplicateWhenTheUsernameIsTooLong() {
+        assertThatThrownBy(() -> sut.save(user("x".repeat(51), "long_test@example.com")))
+            .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    private AuthUser user(String username, String email) {
+        return new AuthUser(username, "hashed", email, "Dave Test", true, List.of("ROLE_USER"));
     }
 
     private UserEntity buildEntity(String username, String email, String... roles) {

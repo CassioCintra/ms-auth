@@ -51,7 +51,19 @@ class UserRegistrationServiceTest {
             .willReturn(Optional.of(new AuthUser("john", "hashed", "john@example.com", "John Doe", true, java.util.List.of())));
 
         assertThatThrownBy(() -> sut.create(command))
-            .isInstanceOf(UserAlreadyExistsException.class);
+            .isInstanceOf(UserAlreadyExistsException.class)
+            .hasMessageContaining("email");
+        then(userRepository).should(never()).save(argThat(u -> true));
+    }
+
+    @Test
+    void shouldThrowWhenUsernameAlreadyExists() {
+        var command = new CreateUserCommand("john", "other@example.com", "secret123", "Other John");
+        given(userRepository.existsByUsername("john")).willReturn(true);
+
+        assertThatThrownBy(() -> sut.create(command))
+            .isInstanceOf(UserAlreadyExistsException.class)
+            .hasMessageContaining("username");
         then(userRepository).should(never()).save(argThat(u -> true));
     }
 }
