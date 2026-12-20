@@ -73,6 +73,28 @@ class UserLoginTest {
         assertThat(Duration.between(accessToken.getIssuedAt(), accessToken.getExpiresAt())).isEqualTo(Duration.ofMinutes(5));
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void shouldIdentifyTheUserWhenTheLoginIsMadeWithTheEmail(boolean upperCase) throws Exception {
+        var email = username + "@example.com";
+
+        var tokens = mockMvc.perform(login(upperCase ? email.toUpperCase() : email, PASSWORD))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(jwtDecoder.decode(JsonPath.read(tokens, "$.access_token")).getSubject()).isEqualTo(username);
+    }
+
+    @Test
+    void shouldPreferTheOwnerOfTheEmailWhenSomeoneUsesItAsUsername() throws Exception {
+        var email = UUID.randomUUID() + "@a.com";
+        createUserUseCase.create(new CreateUserCommand("owner-" + UUID.randomUUID(), email, PASSWORD, "Owner"));
+        createUserUseCase.create(new CreateUserCommand(email, "other-" + email, "other-password", "Other"));
+
+        mockMvc.perform(login(email, PASSWORD)).andExpect(status().isOk());
+        mockMvc.perform(login(email, "other-password")).andExpect(status().isBadRequest());
+    }
+
     @Test
     void shouldKeepTheUserClaimsWhenTheTokenIsRenewed() throws Exception {
         var tokens = mockMvc.perform(login(username, PASSWORD)).andReturn().getResponse().getContentAsString();
