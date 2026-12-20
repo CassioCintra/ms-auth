@@ -11,7 +11,6 @@ import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2AuthorizationGrantAuthenticationToken;
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2ClientAuthenticationToken;
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2TokenRevocationAuthenticationToken;
-import org.springframework.security.oauth2.server.authorization.oidc.authentication.OidcLogoutAuthenticationToken;
 import org.springframework.stereotype.Component;
 
 @Slf4j
@@ -25,8 +24,6 @@ public class AuthenticationEventLogger {
                 log.info("Login succeeded [username={}]", singleLine(login.getName()));
             case OAuth2TokenRevocationAuthenticationToken revocation ->
                 log.info("Token revoked [clientId={}]", singleLine(revocation.getName()));
-            case OidcLogoutAuthenticationToken logout when logout.getIdToken() != null ->
-                log.info("Logout [username={}]", singleLine(logout.getIdToken().getSubject()));
             default -> { }
         }
     }

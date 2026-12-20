@@ -12,6 +12,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.security.oauth2.server.authorization.token.JwtEncodingContext;
+import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenCustomizer;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -32,6 +34,7 @@ class AdminClientControllerTest {
 
     @MockitoBean RegisterClientUseCase registerClientUseCase;
     @MockitoBean JdbcTemplate jdbcTemplate;
+    @MockitoBean OAuth2TokenCustomizer<JwtEncodingContext> tokenCustomizer;
 
     private static final String VALID_BODY = """
         {"clientId":"svc-x","clientSecret":"secret","grantTypes":["client_credentials"],"scopes":["flags:read"]}

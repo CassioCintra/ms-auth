@@ -3,96 +3,165 @@ package io.github.cassio.ms_auth;
 import com.jayway.jsonpath.JsonPath;
 import io.github.cassio.ms_auth.application.port.in.CreateUserUseCase;
 import io.github.cassio.ms_auth.application.port.in.CreateUserUseCase.CreateUserCommand;
+import io.github.cassio.ms_auth.application.port.out.UserRepository;
+import io.github.cassio.ms_auth.config.PasswordGrantToken;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.util.Base64;
+import java.time.Duration;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
+import static org.mockito.Mockito.doThrow;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = "auth.bootstrap.pkce-clients.web-app.redirect-uri=" + UserLoginTest.REDIRECT_URI)
+@SpringBootTest
 @AutoConfigureMockMvc
 @Testcontainers(disabledWithoutDocker = true)
 @Import(TestcontainersConfiguration.class)
 class UserLoginTest {
 
-    static final String REDIRECT_URI = "http://localhost/callback";
-    private static final String CODE_VERIFIER = "a-code-verifier-with-at-least-forty-three-characters";
+    private static final String PASSWORD = "password-123";
 
     @Autowired MockMvc mockMvc;
     @Autowired CreateUserUseCase createUserUseCase;
     @Autowired JwtDecoder jwtDecoder;
     @Autowired JdbcTemplate jdbcTemplate;
+    @MockitoSpyBean UserRepository userRepository;
+
+    private String username;
+
+    @BeforeEach
+    void createUser() {
+        username = "user-" + UUID.randomUUID();
+        createUserUseCase.create(new CreateUserCommand(username, username + "@example.com", PASSWORD, "Ana Silva"));
+    }
 
     @Test
     void shouldIssueTokensWithUserClaimsWhenUserLogsIn() throws Exception {
-        createUserUseCase.create(new CreateUserCommand("ana", "ana@example.com", "password-123", "Ana Silva"));
-
-        var tokens = exchange(authorizationCodeFor("ana", "password-123"));
+        var tokens = mockMvc.perform(login(username, PASSWORD))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.refresh_token").isNotEmpty())
+                .andExpect(jsonPath("$.id_token").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
 
         var accessToken = jwtDecoder.decode(JsonPath.read(tokens, "$.access_token"));
-        assertThat(accessToken.getSubject()).isEqualTo("ana");
-        assertThat(accessToken.getClaimAsString("email")).isEqualTo("ana@example.com");
+        assertThat(accessToken.getSubject()).isEqualTo(username);
+        assertThat(accessToken.getClaimAsString("email")).isEqualTo(username + "@example.com");
         assertThat(accessToken.getClaimAsString("name")).isEqualTo("Ana Silva");
+        assertThat(accessToken.getClaimAsStringList("scope")).containsExactlyInAnyOrder("profile", "email");
+        assertThat(Duration.between(accessToken.getIssuedAt(), accessToken.getExpiresAt())).isEqualTo(Duration.ofMinutes(5));
     }
 
     @Test
-    void shouldNotStoreThePasswordHashInTheAuthorization() throws Exception {
-        createUserUseCase.create(new CreateUserCommand("bob", "bob@example.com", "password-123", "Bob Souza"));
+    void shouldKeepTheUserClaimsWhenTheTokenIsRenewed() throws Exception {
+        var tokens = mockMvc.perform(login(username, PASSWORD)).andReturn().getResponse().getContentAsString();
 
-        authorizationCodeFor("bob", "password-123");
-
-        var attributes = jdbcTemplate.queryForObject(
-                "SELECT attributes FROM oauth2_authorization WHERE principal_name = 'bob'", String.class);
-        assertThat(attributes).doesNotContain("$2a$");
-    }
-
-    private String authorizationCodeFor(String username, String password) throws Exception {
-        var session = (MockHttpSession) mockMvc.perform(formLogin().user(username).password(password))
-                .andReturn().getRequest().getSession();
-        var location = mockMvc.perform(get("/oauth2/authorize")
-                        .session(session)
-                        .accept(MediaType.TEXT_HTML)
-                        .queryParam("response_type", "code")
-                        .queryParam("client_id", "web-app")
-                        .queryParam("redirect_uri", REDIRECT_URI)
-                        .queryParam("scope", "openid profile email")
-                        .queryParam("code_challenge", codeChallenge())
-                        .queryParam("code_challenge_method", "S256"))
-                .andExpect(status().is3xxRedirection())
-                .andReturn().getResponse().getRedirectedUrl();
-        return UriComponentsBuilder.fromUriString(location).build().getQueryParams().getFirst("code");
-    }
-
-    private String exchange(String code) throws Exception {
-        return mockMvc.perform(post("/oauth2/token")
-                        .param("grant_type", "authorization_code")
-                        .param("client_id", "web-app")
-                        .param("redirect_uri", REDIRECT_URI)
-                        .param("code", code)
-                        .param("code_verifier", CODE_VERIFIER))
+        var renewed = mockMvc.perform(token("refresh_token")
+                        .param("refresh_token", JsonPath.<String>read(tokens, "$.refresh_token")))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
+
+        assertThat(jwtDecoder.decode(JsonPath.read(renewed, "$.access_token")).getClaimAsString("email"))
+                .isEqualTo(username + "@example.com");
     }
 
-    private static String codeChallenge() throws Exception {
-        var digest = MessageDigest.getInstance("SHA-256").digest(CODE_VERIFIER.getBytes(StandardCharsets.US_ASCII));
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
+    @Test
+    void shouldAnswerTheSameWhenThePasswordIsWrongAndWhenTheUserDoesNotExistOrIsDisabled() throws Exception {
+        var expected = "{\"error\":\"invalid_grant\"}";
+
+        mockMvc.perform(login(username, "wrong-password")).andExpect(status().isBadRequest()).andExpect(content().json(expected));
+        mockMvc.perform(login("nobody", PASSWORD)).andExpect(status().isBadRequest()).andExpect(content().json(expected));
+        jdbcTemplate.update("UPDATE users SET enabled = false WHERE username = ?", username);
+        mockMvc.perform(login(username, PASSWORD)).andExpect(status().isBadRequest()).andExpect(content().json(expected));
+    }
+
+    @Test
+    void shouldNotBlameThePasswordWhenTheUserCannotBeRead() throws Exception {
+        doThrow(new QueryTimeoutException("database is down")).when(userRepository).findByUsername(username);
+
+        mockMvc.perform(login(username, PASSWORD)).andExpect(jsonPath("$.error").value("temporarily_unavailable"));
+    }
+
+    @Test
+    void shouldRefuseTheLoginWhenTheClientIsNotAllowed() throws Exception {
+        mockMvc.perform(credentials(post("/oauth2/token").with(httpBasic("order-service", "order-service-secret"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("unauthorized_client"));
+    }
+
+    @Test
+    void shouldRefuseTheLoginWhenTheClientSecretIsMissingOrWrong() throws Exception {
+        mockMvc.perform(credentials(post("/oauth2/token").accept(MediaType.APPLICATION_JSON).param("client_id", "bff-dashboard")))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(credentials(post("/oauth2/token").with(httpBasic("bff-dashboard", "wrong-secret"))))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void shouldRefuseTheLoginWhenTheCredentialsAreIncompleteOrInTheAddress() throws Exception {
+        mockMvc.perform(token(PasswordGrantToken.PASSWORD_GRANT.getValue()).param("username", username))
+                .andExpect(jsonPath("$.error").value("invalid_request"));
+        mockMvc.perform(post("/oauth2/token?password=" + PASSWORD).with(httpBasic("bff-dashboard", "bff-dashboard-secret"))
+                        .param("grant_type", PasswordGrantToken.PASSWORD_GRANT.getValue())
+                        .param("username", username))
+                .andExpect(jsonPath("$.error").value("invalid_request"));
+    }
+
+    @Test
+    void shouldNotStoreThePasswordInTheAuthorization() throws Exception {
+        mockMvc.perform(login(username, PASSWORD)).andExpect(status().isOk());
+
+        var attributes = jdbcTemplate.queryForObject(
+                "SELECT attributes FROM oauth2_authorization WHERE principal_name = ?", String.class, username);
+        assertThat(attributes).doesNotContain("$2a$", PASSWORD);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "/login",
+            "/default-ui.css",
+            "/oauth2/authorize?response_type=code&client_id=bff-dashboard&redirect_uri=http://evil.example/",
+            "/connect/logout?client_id=bff-dashboard&post_logout_redirect_uri=http://evil.example/"
+    })
+    void shouldNotOfferALoginPage(String uri) throws Exception {
+        mockMvc.perform(get(uri).accept(MediaType.TEXT_HTML))
+                .andExpect(status().is4xxClientError())
+                .andExpect(header().doesNotExist("Location"))
+                .andExpect(content().string(""));
+    }
+
+    private static MockHttpServletRequestBuilder login(String username, String password) {
+        return token(PasswordGrantToken.PASSWORD_GRANT.getValue()).param("username", username).param("password", password);
+    }
+
+    private MockHttpServletRequestBuilder credentials(MockHttpServletRequestBuilder request) {
+        return request.param("grant_type", PasswordGrantToken.PASSWORD_GRANT.getValue())
+                .param("username", username)
+                .param("password", PASSWORD);
+    }
+
+    private static MockHttpServletRequestBuilder token(String grantType) {
+        return post("/oauth2/token").with(httpBasic("bff-dashboard", "bff-dashboard-secret")).param("grant_type", grantType);
     }
 }

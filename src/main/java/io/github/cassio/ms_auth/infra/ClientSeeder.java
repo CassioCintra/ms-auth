@@ -1,9 +1,9 @@
 package io.github.cassio.ms_auth.infra;
 
+import io.github.cassio.ms_auth.config.PasswordGrantToken;
 import io.github.cassio.ms_auth.config.TokenCustomizerConfig;
 import io.github.cassio.ms_auth.infra.BootstrapProperties.ConfidentialClient;
 import io.github.cassio.ms_auth.infra.BootstrapProperties.MachineClient;
-import io.github.cassio.ms_auth.infra.BootstrapProperties.PkceClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -38,7 +38,6 @@ public class ClientSeeder {
     @EventListener(ApplicationReadyEvent.class)
     public void seed() {
         properties.machineClients().forEach(this::registerMachineClient);
-        properties.pkceClients().forEach(this::registerPkceClient);
         properties.confidentialClients().forEach(this::registerConfidentialClient);
     }
 
@@ -60,21 +59,6 @@ public class ClientSeeder {
                 existing == null ? "registered" : "updated", clientId, client.scopes(), client.workspaceId());
     }
 
-    private void registerPkceClient(String clientId, PkceClient client) {
-        var existing = repository.findByClientId(clientId);
-        var registeredClient = builderFor(existing, clientId)
-                .clientAuthenticationMethods(methods -> replace(methods, List.of(ClientAuthenticationMethod.NONE)))
-                .authorizationGrantTypes(grants -> replace(grants,
-                        List.of(AuthorizationGrantType.AUTHORIZATION_CODE, AuthorizationGrantType.REFRESH_TOKEN)))
-                .redirectUris(uris -> replace(uris, List.of(client.redirectUri())))
-                .scopes(scopes -> replace(scopes, List.of(OidcScopes.OPENID, OidcScopes.PROFILE, OidcScopes.EMAIL)))
-                .clientSettings(ClientSettings.builder().requireProofKey(true).build())
-                .build();
-        repository.save(registeredClient);
-        log.info("OAuth2 PKCE client {} [clientId={}, redirectUri={}]",
-                existing == null ? "registered" : "updated", clientId, client.redirectUri());
-    }
-
     private void registerConfidentialClient(String clientId, ConfidentialClient client) {
         if (client.secret() == null || client.secret().isBlank()) {
             log.warn("OAuth2 client skipped, no secret configured [clientId={}]", clientId);
@@ -85,13 +69,13 @@ public class ClientSeeder {
                 .clientSecret(passwordEncoder.encode(client.secret()))
                 .clientAuthenticationMethods(methods -> replace(methods, List.of(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)))
                 .authorizationGrantTypes(grants -> replace(grants, List.of(
-                        AuthorizationGrantType.AUTHORIZATION_CODE,
+                        PasswordGrantToken.PASSWORD_GRANT,
                         AuthorizationGrantType.REFRESH_TOKEN,
                         AuthorizationGrantType.TOKEN_EXCHANGE)))
-                .redirectUris(uris -> replace(uris, List.of(client.redirectUri())))
-                .postLogoutRedirectUris(uris -> replace(uris, List.of(client.postLogoutRedirectUri())))
-                .scopes(scopes -> replace(scopes, List.of(OidcScopes.OPENID, OidcScopes.PROFILE, OidcScopes.EMAIL)))
-                .clientSettings(ClientSettings.builder().requireProofKey(true).build())
+                .redirectUris(Set::clear)
+                .postLogoutRedirectUris(Set::clear)
+                .scopes(scopes -> replace(scopes, List.of(OidcScopes.PROFILE, OidcScopes.EMAIL)))
+                .clientSettings(ClientSettings.builder().build())
                 .tokenSettings(TokenSettings.builder()
                         .accessTokenTimeToLive(ACCESS_TOKEN_LIFETIME)
                         .refreshTokenTimeToLive(MAXIMUM_INACTIVITY)
@@ -99,8 +83,8 @@ public class ClientSeeder {
                         .build())
                 .build();
         repository.save(registeredClient);
-        log.info("OAuth2 confidential client {} [clientId={}, redirectUri={}]",
-                existing == null ? "registered" : "updated", clientId, client.redirectUri());
+        log.info("OAuth2 confidential client {} [clientId={}]",
+                existing == null ? "registered" : "updated", clientId);
     }
 
     private static ClientSettings machineClientSettings(MachineClient client) {
