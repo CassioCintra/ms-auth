@@ -132,7 +132,7 @@ class AuthenticationLogTest {
             .startsWith(
                 "→ POST /auth/register",
                 "Registering user [username=" + username + "]",
-                "Checking e-mail availability [username=" + username + "]",
+                "Checking username and e-mail availability [username=" + username + "]",
                 "User persisted [username=" + username + ", roles=[ROLE_USER]]",
                 "User registered [username=" + username + "]")
             .last().asString().startsWith("← POST /auth/register [Status:201");

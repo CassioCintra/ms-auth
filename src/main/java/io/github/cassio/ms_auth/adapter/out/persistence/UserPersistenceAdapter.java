@@ -3,8 +3,12 @@ package io.github.cassio.ms_auth.adapter.out.persistence;
 import io.github.cassio.ms_auth.adapter.out.persistence.entity.UserEntity;
 import io.github.cassio.ms_auth.domain.user.AuthUser;
 import io.github.cassio.ms_auth.application.port.out.UserRepository;
+import io.github.cassio.ms_auth.domain.user.UserAlreadyExistsException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.hibernate.exception.ConstraintViolationException;
+import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,7 +38,13 @@ public class UserPersistenceAdapter implements UserRepository {
 
     @Override
     public void save(AuthUser user) {
-        userJpaRepository.save(UserEntity.from(user));
+        try {
+            userJpaRepository.saveAndFlush(UserEntity.from(user));
+        } catch (DataIntegrityViolationException ex) {
+            if (!isDuplicate(ex)) throw ex;
+            log.warn("User already persisted by another request [username={}]", user.username());
+            throw UserAlreadyExistsException.usernameOrEmailInUse();
+        }
         log.debug("User persisted [username={}, roles={}]", user.username(), user.authorities());
     }
 
@@ -51,5 +61,10 @@ public class UserPersistenceAdapter implements UserRepository {
         entity.getAuthorities().addAll(user.authorities());
         userJpaRepository.save(entity);
         log.debug("User updated [username={}, roles={}]", user.username(), user.authorities());
+    }
+
+    private static boolean isDuplicate(DataIntegrityViolationException ex) {
+        return ex.getCause() instanceof ConstraintViolationException violation
+                && violation.getKind() == ConstraintKind.UNIQUE;
     }
 }

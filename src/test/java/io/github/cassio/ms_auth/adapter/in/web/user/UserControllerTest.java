@@ -53,12 +53,13 @@ class UserControllerTest {
     @Test
     void shouldReturn409WhenEmailAlreadyExists() throws Exception {
         given(createUserUseCase.create(any(CreateUserCommand.class)))
-            .willThrow(new UserAlreadyExistsException("john@example.com"));
+            .willThrow(UserAlreadyExistsException.emailInUse());
 
         mvc.perform(post("/auth/register").with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(VALID_BODY))
-            .andExpect(status().isConflict());
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.message").value("The email is already in use."));
     }
 
     @Test

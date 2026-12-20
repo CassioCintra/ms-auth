@@ -271,7 +271,7 @@ POST /auth/register                      ← público, sem auth
   { username, email, password, fullName }
 
   ↓ UserController → CreateUserUseCase
-  ↓ UserRegistrationService verifica email duplicado (409 se existir)
+  ↓ UserRegistrationService verifica username e email duplicados (409 se existirem)
   ↓ BCrypt(password) → UserRepository.save()
   → 201 { username, email }
 ```
