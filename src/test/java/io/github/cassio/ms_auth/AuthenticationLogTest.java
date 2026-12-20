@@ -72,6 +72,15 @@ class AuthenticationLogTest {
     }
 
     @Test
+    void shouldNotLogTheEmailWhenTheLoginIsRefused(CapturedOutput output) throws Exception {
+        mockMvc.perform(login("someone@example.com", "wrong-password"));
+
+        assertThat(output)
+            .contains("Login refused [username=<email>, error=BadCredentialsException]")
+            .doesNotContain("someone@example.com");
+    }
+
+    @Test
     void shouldNotLetTheUsernameForgeALogLine(CapturedOutput output) throws Exception {
         mockMvc.perform(login("ana\nLogin succeeded [username=admin]", "wrong-password"));
 

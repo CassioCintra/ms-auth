@@ -210,10 +210,10 @@ O serviço não tem tela de login. O BFF recebe usuário e senha do dashboard e 
 POST /oauth2/token
   Authorization: Basic <bff-dashboard:secret>
   grant_type=urn:switchboard:params:oauth:grant-type:password
-  username=<usuário>&password=<senha>
+  username=<usuário ou e-mail>&password=<senha>
 
   ↓ PasswordGrantConverter → PasswordGrantProvider
-  ↓ AuthUserDetailsService + BCrypt(senha)
+  ↓ AuthUserDetailsService (com @, procura primeiro pelo e-mail) + BCrypt(senha)
   ↓ OAuth2TokenCustomizer injeta email e name no access_token
   → { access_token, refresh_token, expires_in }
 ```
