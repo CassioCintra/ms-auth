@@ -10,11 +10,11 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
-import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.AuthenticationEventPublisher;
 import org.springframework.security.authentication.DefaultAuthenticationEventPublisher;
 import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.oauth2.server.authorization.OAuth2AuthorizationServerConfigurer;
@@ -25,6 +25,7 @@ import com.nimbusds.jose.proc.JWSVerificationKeySelector;
 import com.nimbusds.jwt.proc.DefaultJWTProcessor;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.authorization.JdbcOAuth2AuthorizationConsentService;
 import org.springframework.security.oauth2.server.authorization.JdbcOAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationConsentService;
@@ -32,9 +33,14 @@ import org.springframework.security.oauth2.server.authorization.OAuth2Authorizat
 import org.springframework.security.oauth2.server.authorization.client.JdbcRegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
+import org.springframework.security.oauth2.server.authorization.token.DelegatingOAuth2TokenGenerator;
+import org.springframework.security.oauth2.server.authorization.token.JwtEncodingContext;
+import org.springframework.security.oauth2.server.authorization.token.JwtGenerator;
+import org.springframework.security.oauth2.server.authorization.token.OAuth2AccessTokenGenerator;
+import org.springframework.security.oauth2.server.authorization.token.OAuth2RefreshTokenGenerator;
+import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenCustomizer;
+import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenGenerator;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
-import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
 
 @Configuration
 @EnableWebSecurity
@@ -44,18 +50,32 @@ public class SecurityConfig {
     private String issuerUri;
 
     @Bean
+    @Order(0)
+    SecurityFilterChain browserLoginFilterChain(HttpSecurity http) throws Exception {
+        http
+            .securityMatcher("/login", "/oauth2/authorize", "/connect/logout")
+            .authorizeHttpRequests(auth -> auth.anyRequest().denyAll());
+        return http.build();
+    }
+
+    @Bean
     @Order(1)
-    SecurityFilterChain authorizationServerSecurityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain authorizationServerSecurityFilterChain(
+        HttpSecurity http,
+        AuthenticationConfiguration authenticationConfiguration,
+        OAuth2AuthorizationService authorizationService,
+        OAuth2TokenGenerator<?> tokenGenerator) throws Exception {
+        var passwordGrant = new PasswordGrantProvider(
+            authenticationConfiguration.getAuthenticationManager(), authorizationService, tokenGenerator);
         var authorizationServerConfigurer = new OAuth2AuthorizationServerConfigurer();
         http
             .securityMatcher(authorizationServerConfigurer.getEndpointsMatcher())
-            .with(authorizationServerConfigurer, server ->
-                server.oidc(Customizer.withDefaults()))
+            .with(authorizationServerConfigurer, server -> server
+                .oidc(Customizer.withDefaults())
+                .tokenEndpoint(token -> token
+                    .accessTokenRequestConverter(new PasswordGrantConverter())
+                    .authenticationProvider(passwordGrant)))
             .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
-            .exceptionHandling(ex -> ex
-                .defaultAuthenticationEntryPointFor(
-                    new LoginUrlAuthenticationEntryPoint("/login"),
-                    new MediaTypeRequestMatcher(MediaType.TEXT_HTML)))
             .oauth2ResourceServer(rs -> rs.jwt(Customizer.withDefaults()));
         return http.build();
     }
@@ -75,7 +95,6 @@ public class SecurityConfig {
                 .requestMatchers("/auth/admin/**").hasAuthority("ROLE_AUTH_ADMIN")
                 .anyRequest().authenticated())
             .oauth2ResourceServer(rs -> rs.jwt(Customizer.withDefaults()))
-            .formLogin(Customizer.withDefaults())
             .httpBasic(Customizer.withDefaults());
         return http.build();
     }
@@ -102,6 +121,15 @@ public class SecurityConfig {
     @Bean
     JWKSource<SecurityContext> jwkSource(@Value("${auth.signing-key}") String signingKeyFile) {
         return new ImmutableJWKSet<>(new JWKSet(SigningKey.load(signingKeyFile)));
+    }
+
+    @Bean
+    OAuth2TokenGenerator<?> tokenGenerator(JWKSource<SecurityContext> jwkSource,
+                                           OAuth2TokenCustomizer<JwtEncodingContext> tokenCustomizer) {
+        var jwtGenerator = new JwtGenerator(new NimbusJwtEncoder(jwkSource));
+        jwtGenerator.setJwtCustomizer(tokenCustomizer);
+        return new DelegatingOAuth2TokenGenerator(
+            jwtGenerator, new OAuth2AccessTokenGenerator(), new OAuth2RefreshTokenGenerator());
     }
 
     @Bean

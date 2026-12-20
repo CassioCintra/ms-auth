@@ -100,7 +100,7 @@ CREATE DATABASE ms_auth;
 
 O Flyway aplica as migrations automaticamente. Ao subir, o `ClientSeeder` registra os clients OAuth2
 declarados em `auth.bootstrap` no `application.yaml`. Um client que já existe é atualizado para refletir
-a configuração (secret, escopos e redirect URI), e um client de máquina sem secret é ignorado.
+a configuração (secret e escopos), e um client de máquina sem secret é ignorado.
 
 | Variável | Fallback local |
 |----------|----------------|
@@ -109,8 +109,6 @@ a configuração (secret, escopos e redirect URI), e um client de máquina sem s
 | `MS_WORKSPACE_MANAGEMENT_CLIENT_SECRET` | `ms-workspace-management-secret` |
 | `MS_DASHBOARD_CLIENT_SECRET` | `ms-dashboard-secret` |
 | `MS_FEATURE_FLAGS_MANAGEMENT_CLIENT_SECRET` | `ms-feature-flags-management-secret` |
-| `DASHBOARD_FRONTEND_REDIRECT_URI` | `http://app.switchboard.io/callback` |
-| `SWAGGER_UI_REDIRECT_URI` | `http://localhost:8090/swagger-ui/oauth2-redirect.html` |
 
 Os fallbacks servem só para desenvolvimento. Fora dele, defina todas as variáveis.
 
@@ -148,13 +146,11 @@ curl -s -X POST http://localhost:9000/auth/register \
 
 | Método | Rota                                | Descrição                                                    | Auth               |
 |--------|-------------------------------------|--------------------------------------------------------------|--------------------|
-| `POST` | `/oauth2/token`                     | Emite tokens (client_credentials, authorization_code, refresh_token, token-exchange) | client credentials |
-| `GET`  | `/oauth2/authorize`                 | Inicia fluxo Authorization Code                              | —                  |
+| `POST` | `/oauth2/token`                     | Emite tokens (client_credentials, login por senha, refresh_token, token-exchange) | client credentials |
 | `GET`  | `/oauth2/jwks`                      | Chave pública RSA para validação offline de JWT              | público            |
 | `GET`  | `/.well-known/openid-configuration` | Discovery OIDC                                               | público            |
 | `POST` | `/oauth2/introspect`                | Introspecção de token                                        | client credentials |
 | `POST` | `/oauth2/revoke`                    | Revogação de token                                           | client credentials |
-| `GET`  | `/connect/logout`                   | Encerra a sessão de login (`id_token_hint`)                  | —                  |
 | `GET`  | `/userinfo`                         | Claims do usuário autenticado (OIDC)                         | Bearer token       |
 
 ### Usuários (customizado)
@@ -206,34 +202,34 @@ POST /oauth2/token
   → { access_token, token_type, expires_in, scope }
 ```
 
-### Fluxo 2 — Authorization Code + PKCE (frontend)
+### Fluxo 2 — Login de pessoas (`bff-dashboard`)
 
-Usado pelo `dashboard-frontend`.
+O serviço não tem tela de login. O BFF recebe usuário e senha do dashboard e os envia, com o próprio secret:
 
 ```
-1. Browser → GET /oauth2/authorize?client_id=dashboard-frontend
-             &response_type=code&code_challenge=<S256>
+POST /oauth2/token
+  Authorization: Basic <bff-dashboard:secret>
+  grant_type=urn:switchboard:params:oauth:grant-type:password
+  username=<usuário>&password=<senha>
 
-2. Spring redireciona para /login (formulário HTML)
-
-3. Usuário envia credenciais → POST /login
-   ↓ AuthUserDetailsService.loadUserByUsername()
-   ↓ UserRepository → UserPersistenceAdapter → UserJpaRepository
-   ↓ BCryptPasswordEncoder.matches(senha, hash)
-   ↓ Retorna o User do Spring Security, que a autorização gravada no banco consegue reler
-
-4. Autenticado → Spring emite authorization_code → redireciona para callback
-
-5. Browser troca code → POST /oauth2/token
-   ↓ OAuth2TokenCustomizer busca email e name do usuário e injeta no access_token
-   → { access_token, refresh_token, id_token, expires_in }
+  ↓ PasswordGrantConverter → PasswordGrantProvider
+  ↓ AuthUserDetailsService + BCrypt(senha)
+  ↓ OAuth2TokenCustomizer injeta email e name no access_token
+  → { access_token, refresh_token, expires_in }
 ```
 
-> **OAuth 2.1 remove grant_type=password.** Login de usuário é sempre via Authorization Code + PKCE.
+| Erro                      | Motivo                                                          |
+|---------------------------|-----------------------------------------------------------------|
+| `invalid_grant`           | usuário ou senha incorretos, ou conta desativada (sem distinção) |
+| `invalid_request`         | faltou usuário ou senha, ou foram enviados no endereço           |
+| `unauthorized_client`     | o client não pode fazer login de pessoas                         |
+| `temporarily_unavailable` | não foi possível consultar o usuário                             |
+
+> O OAuth 2.1 removeu o `grant_type=password`. Este é um tipo próprio, liberado só para `bff-dashboard`. `/login`, `/oauth2/authorize` e `/connect/logout` são recusados.
 
 ### Fluxo 2b — Token por workspace (`bff-dashboard`)
 
-O login do `bff-dashboard` segue o fluxo 2, com secret além do PKCE, e devolve um token de identidade, sem workspace. Ao entrar ou trocar de workspace, o BFF troca esse token (RFC 8693):
+O login devolve um token de identidade, sem workspace. Ao entrar ou trocar de workspace, o BFF troca esse token (RFC 8693):
 
 ```
 POST /oauth2/token
@@ -254,7 +250,7 @@ POST /oauth2/token
 | `invalid_request`         | o token apresentado já pertence a um workspace               |
 | `temporarily_unavailable` | não foi possível consultar o papel                           |
 
-O refresh token vale 30 min e é trocado a cada uso. A renovação também devolve um `id_token` novo, e só o mais recente encerra a sessão no logout. **Logout:** `POST /oauth2/revoke` com o refresh token e, no navegador, `GET /connect/logout` com o `id_token_hint`. Um token de workspace já emitido vale até vencer.
+O refresh token vale 30 min e é trocado a cada uso. **Logout:** `POST /oauth2/revoke` com o refresh token. Um token de workspace já emitido vale até vencer.
 
 ### Fluxo 3 — Validação de token pelos demais serviços
 
@@ -326,21 +322,20 @@ Registrados automaticamente ao subir. Idempotente — pula se já existir.
 | `order-service`           | client_credentials        | `flags:read`                 | `order-service-secret`           |
 | `ms-workspace-management` | client_credentials        | `users:admin`, `applications:manage` | `ms-workspace-management-secret` |
 | `ms-dashboard`            | client_credentials        | `flags:read`, `audit:read`   | `ms-dashboard-secret`            |
-| `bff-dashboard`           | authorization_code + PKCE, refresh_token, token-exchange | `openid`, `profile`, `email` | `bff-dashboard-secret` |
-| `dashboard-frontend`      | authorization_code + PKCE | `openid`, `profile`, `email` | — (PKCE, sem secret)             |
+| `bff-dashboard`           | login por senha, refresh_token, token-exchange | `profile`, `email` | `bff-dashboard-secret` |
 
 ---
 
 ## Claims customizados no JWT
 
-Para fluxos com usuário autenticado (`authorization_code`), o `OAuth2TokenCustomizer` injeta:
+Para fluxos com usuário autenticado (login por senha), o `OAuth2TokenCustomizer` injeta:
 
 ```json
 {
   "sub":   "alice",
   "email": "alice@switchboard.io",
   "name":  "Alice",
-  "scope": ["openid", "profile", "email"],
+  "scope": ["profile", "email"],
   "iss":   "http://localhost:9000",
   "exp":   1780243813
 }
@@ -358,6 +353,7 @@ Para `client_credentials` (sem usuário), apenas claims padrão OAuth2: `sub`, `
 |--------|----------------------------------------------|-------------------------------------------------------------------------------------|
 | V1     | `V1__spring_authorization_server_schema.sql` | Tabelas `oauth2_registered_client`, `oauth2_authorization`, `oauth2_authorization_consent` |
 | V2     | `V2__create_users.sql`                       | Tabelas `users` e `authorities`                                                     |
+| V3     | `V3__remove_clients_of_the_login_page.sql`   | Apaga os clients `swagger-ui` e `dashboard-frontend`                                |
 
 ---
 
@@ -381,8 +377,6 @@ server:
 ```
 
 > **Chave de assinatura:** `AUTH_SIGNING_KEY` é o caminho de um arquivo PEM (PKCS#8, RSA de 2048 bits ou mais), criado com `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048`. O `kid` é derivado da chave. Sem a variável, uma chave temporária é gerada a cada início e os tokens de acesso emitidos antes deixam de valer. Com um arquivo inválido, o serviço não inicia.
->
-> A sessão da tela de login fica em memória e termina quando o serviço reinicia, mesmo com a chave fixa.
 
 ---
 

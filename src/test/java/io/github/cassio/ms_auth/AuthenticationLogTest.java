@@ -3,6 +3,7 @@ package io.github.cassio.ms_auth;
 import com.jayway.jsonpath.JsonPath;
 import io.github.cassio.ms_auth.application.port.in.CreateUserUseCase;
 import io.github.cassio.ms_auth.application.port.in.CreateUserUseCase.CreateUserCommand;
+import io.github.cassio.ms_auth.config.PasswordGrantToken;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,7 +21,6 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -41,12 +41,12 @@ class AuthenticationLogTest {
 
     @Test
     void shouldIdentifyRequestsHandledBySpringSecurity(CapturedOutput output) throws Exception {
-        mockMvc.perform(get("/login").header("X-Correlator", "trace-login"));
+        mockMvc.perform(get("/oauth2/authorize").header("X-Correlator", "trace-login"));
         mockMvc.perform(clientCredentials(CLIENT_SECRET).header("X-Correlator", "trace-token"));
 
         assertThat(output)
-            .containsPattern("\\[trace-login] .* → GET /login")
-            .containsPattern("\\[trace-login] .* ← GET /login \\[Status:200")
+            .containsPattern("\\[trace-login] .* → GET /oauth2/authorize")
+            .containsPattern("\\[trace-login] .* ← GET /oauth2/authorize \\[Status:4")
             .containsPattern("\\[trace-token] .* Access token issued")
             .containsPattern("\\[trace-token] .* ← POST /oauth2/token \\[Status:200");
     }
@@ -55,7 +55,7 @@ class AuthenticationLogTest {
     void shouldLogTheLogin(CapturedOutput output) throws Exception {
         var username = createUser();
 
-        mockMvc.perform(formLogin().user(username).password(PASSWORD));
+        mockMvc.perform(login(username, PASSWORD));
 
         assertThat(output).contains("Login succeeded [username=" + username + "]").doesNotContain(PASSWORD);
     }
@@ -64,7 +64,7 @@ class AuthenticationLogTest {
     void shouldLogTheRefusedLoginWithoutThePassword(CapturedOutput output) throws Exception {
         var username = createUser();
 
-        mockMvc.perform(formLogin().user(username).password("wrong-password"));
+        mockMvc.perform(login(username, "wrong-password"));
 
         assertThat(output)
             .contains("Login refused [username=" + username + ", error=BadCredentialsException]")
@@ -73,7 +73,7 @@ class AuthenticationLogTest {
 
     @Test
     void shouldNotLetTheUsernameForgeALogLine(CapturedOutput output) throws Exception {
-        mockMvc.perform(formLogin().user("ana\nLogin succeeded [username=admin]").password("wrong-password"));
+        mockMvc.perform(login("ana\nLogin succeeded [username=admin]", "wrong-password"));
 
         assertThat(output.toString().lines()).noneMatch(line -> line.startsWith("Login succeeded"));
         assertThat(output).contains("Login refused");
@@ -149,6 +149,13 @@ class AuthenticationLogTest {
         var username = "user-" + UUID.randomUUID();
         createUserUseCase.create(new CreateUserCommand(username, username + "@example.com", PASSWORD, "Ana Silva"));
         return username;
+    }
+
+    private static MockHttpServletRequestBuilder login(String username, String password) {
+        return post("/oauth2/token").with(httpBasic("bff-dashboard", "bff-dashboard-secret"))
+            .param("grant_type", PasswordGrantToken.PASSWORD_GRANT.getValue())
+            .param("username", username)
+            .param("password", password);
     }
 
     private static MockHttpServletRequestBuilder clientCredentials(String secret) {

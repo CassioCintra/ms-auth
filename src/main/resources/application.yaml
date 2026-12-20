@@ -45,16 +45,9 @@ auth:
       ms-feature-flags-management:
         secret: ${MS_FEATURE_FLAGS_MANAGEMENT_CLIENT_SECRET:ms-feature-flags-management-secret}
         scopes: flags:write,flags:admin
-    pkce-clients:
-      dashboard-frontend:
-        redirect-uri: ${DASHBOARD_FRONTEND_REDIRECT_URI:http://app.switchboard.io/callback}
-      swagger-ui:
-        redirect-uri: ${SWAGGER_UI_REDIRECT_URI:http://localhost:8090/swagger-ui/oauth2-redirect.html}
     confidential-clients:
       bff-dashboard:
         secret: ${BFF_DASHBOARD_CLIENT_SECRET:bff-dashboard-secret}
-        redirect-uri: ${BFF_DASHBOARD_REDIRECT_URI:http://app.switchboard.io/callback}
-        post-logout-redirect-uri: ${BFF_DASHBOARD_POST_LOGOUT_REDIRECT_URI:http://app.switchboard.io/}
   workspace-management:
     url: ${WORKSPACE_MANAGEMENT_URL:http://localhost:8082/users/v1}
     timeout: 3s
