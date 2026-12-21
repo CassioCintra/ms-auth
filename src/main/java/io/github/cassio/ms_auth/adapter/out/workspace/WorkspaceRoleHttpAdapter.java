@@ -1,5 +1,6 @@
 package io.github.cassio.ms_auth.adapter.out.workspace;
 
+import io.micrometer.observation.ObservationRegistry;
 import io.github.cassio.ms_auth.application.port.out.WorkspaceRoleRepository;
 import io.github.cassio.ms_auth.config.WorkspaceManagementProperties;
 import lombok.extern.slf4j.Slf4j;
@@ -19,11 +20,12 @@ public class WorkspaceRoleHttpAdapter implements WorkspaceRoleRepository {
 
     private final RestClient restClient;
 
-    public WorkspaceRoleHttpAdapter(WorkspaceManagementProperties properties) {
+    public WorkspaceRoleHttpAdapter(WorkspaceManagementProperties properties, ObservationRegistry observationRegistry) {
         var requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(properties.timeout());
         requestFactory.setReadTimeout(properties.timeout());
         this.restClient = RestClient.builder()
+                .observationRegistry(observationRegistry)
                 .baseUrl(properties.url().toString())
                 .requestFactory(requestFactory)
                 .build();

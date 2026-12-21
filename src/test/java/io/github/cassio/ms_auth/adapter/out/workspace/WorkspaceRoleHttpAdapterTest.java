@@ -1,6 +1,7 @@
 package io.github.cassio.ms_auth.adapter.out.workspace;
 
 import com.sun.net.httpserver.HttpServer;
+import io.micrometer.observation.ObservationRegistry;
 import io.github.cassio.ms_auth.config.WorkspaceManagementProperties;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,7 +35,8 @@ class WorkspaceRoleHttpAdapterTest {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.start();
         sut = new WorkspaceRoleHttpAdapter(new WorkspaceManagementProperties(
-                URI.create("http://localhost:" + server.getAddress().getPort() + "/users/v1"), Duration.ofSeconds(1)));
+                URI.create("http://localhost:" + server.getAddress().getPort() + "/users/v1"), Duration.ofSeconds(1)),
+                ObservationRegistry.NOOP);
     }
 
     @AfterEach
