@@ -87,7 +87,7 @@ public class SecurityConfig {
             .csrf(csrf -> csrf
                 .ignoringRequestMatchers("/auth/admin/**", "/auth/register", "/auth/users", "/internal/**"))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/actuator/health").permitAll()
+                .requestMatchers("/actuator/health", "/actuator/prometheus").permitAll()
                 .requestMatchers("/v3/api-docs/**", "/v3/api-docs*", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .requestMatchers("/auth/register").permitAll()
                 .requestMatchers("/auth/users").hasAuthority("SCOPE_users:admin")

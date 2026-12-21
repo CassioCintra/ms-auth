@@ -12,22 +12,23 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
 @Slf4j
 @Component
-@Order(Ordered.HIGHEST_PRECEDENCE)
+@Order(Ordered.HIGHEST_PRECEDENCE + 2)
 public class CorrelatorFilter extends OncePerRequestFilter {
 
     public static final String HEADER = "X-Correlator";
     public static final String MDC_KEY = "correlator";
     private static final Pattern ID_TOKEN_HINT = Pattern.compile("(id_token_hint=)[^&]*");
-    private static final String HEALTH_CHECK_PATH = "/actuator/health";
+    private static final Set<String> MONITORING_PATHS = Set.of("/actuator/health", "/actuator/prometheus");
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return request.getRequestURI().equals(request.getContextPath() + HEALTH_CHECK_PATH);
+        return MONITORING_PATHS.stream().anyMatch(path -> request.getRequestURI().equals(request.getContextPath() + path));
     }
 
     @Override
