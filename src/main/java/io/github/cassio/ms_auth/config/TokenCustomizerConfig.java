@@ -15,6 +15,7 @@ import org.springframework.security.oauth2.server.authorization.token.OAuth2Toke
 
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 @Slf4j
 @Configuration
@@ -50,7 +51,7 @@ public class TokenCustomizerConfig {
                 workspaceTokenClaims.addTo(context.getClaims(), exchange);
             }
             if (context.getPrincipal() instanceof UsernamePasswordAuthenticationToken) {
-                userRepository.findByUsername(context.getPrincipal().getName()).ifPresent(user -> context.getClaims()
+                userRepository.findById(UUID.fromString(context.getPrincipal().getName())).ifPresent(user -> context.getClaims()
                     .claim("email", user.email())
                     .claim("name", user.fullName()));
             }

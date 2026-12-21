@@ -56,11 +56,13 @@ class WorkspaceTokenExchangeTest {
     @MockitoBean WorkspaceRoleRepository workspaceRoleRepository;
 
     private String tokens;
+    private String userId;
 
     @BeforeEach
     void login() throws Exception {
         var username = "user-" + UUID.randomUUID();
-        createUserUseCase.create(new CreateUserCommand(username, username + "@example.com", "password-123", "Ana Silva"));
+        userId = createUserUseCase.create(
+                new CreateUserCommand(username, username + "@example.com", "password-123", "Ana Silva")).id().toString();
         tokens = body(token(PasswordGrantToken.PASSWORD_GRANT.getValue())
                 .param("username", username)
                 .param("password", "password-123"));
@@ -75,7 +77,8 @@ class WorkspaceTokenExchangeTest {
         var identity = jwtDecoder.decode(read("access_token"));
         var workspaceToken = jwtDecoder.decode(JsonPath.read(response, "$.access_token"));
         assertThat(identity.getClaims()).doesNotContainKeys("workspace_id", "role");
-        assertThat(workspaceToken.getSubject()).isEqualTo(identity.getSubject());
+        assertThat(workspaceToken.getSubject()).isEqualTo(identity.getSubject())
+                .isEqualTo(userId);
         assertThat(workspaceToken.getClaimAsString("email")).isEqualTo(identity.getClaimAsString("email"));
         assertThat(workspaceToken.getClaimAsString("workspace_id")).isEqualTo(WORKSPACE.toString());
         assertThat(workspaceToken.getClaimAsString("role")).isEqualTo("EDITOR");

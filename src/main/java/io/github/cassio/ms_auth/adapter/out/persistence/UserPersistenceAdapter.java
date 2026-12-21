@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
+import java.util.UUID;
 
 @Slf4j
 @Component
@@ -20,6 +21,11 @@ import java.util.Optional;
 public class UserPersistenceAdapter implements UserRepository {
 
     private final UserJpaRepository userJpaRepository;
+
+    @Override
+    public Optional<AuthUser> findById(UUID id) {
+        return userJpaRepository.findById(id).map(UserEntity::toDomain);
+    }
 
     @Override
     public Optional<AuthUser> findByUsername(String username) {
@@ -37,15 +43,16 @@ public class UserPersistenceAdapter implements UserRepository {
     }
 
     @Override
-    public void save(AuthUser user) {
+    public AuthUser save(AuthUser user) {
         try {
-            userJpaRepository.saveAndFlush(UserEntity.from(user));
+            var saved = userJpaRepository.saveAndFlush(UserEntity.from(user)).toDomain();
+            log.debug("User persisted [userId={}, roles={}]", saved.id(), saved.authorities());
+            return saved;
         } catch (DataIntegrityViolationException ex) {
             if (!isDuplicate(ex)) throw ex;
-            log.warn("User already persisted by another request [username={}]", user.username());
+            log.warn("User already persisted by another request");
             throw UserAlreadyExistsException.usernameOrEmailInUse();
         }
-        log.debug("User persisted [username={}, roles={}]", user.username(), user.authorities());
     }
 
     @Override
@@ -60,7 +67,7 @@ public class UserPersistenceAdapter implements UserRepository {
         entity.getAuthorities().clear();
         entity.getAuthorities().addAll(user.authorities());
         userJpaRepository.save(entity);
-        log.debug("User updated [username={}, roles={}]", user.username(), user.authorities());
+        log.debug("User updated [userId={}, roles={}]", entity.getId(), user.authorities());
     }
 
     private static boolean isDuplicate(DataIntegrityViolationException ex) {

@@ -332,7 +332,7 @@ Para fluxos com usuário autenticado (login por senha), o `OAuth2TokenCustomizer
 
 ```json
 {
-  "sub":   "alice",
+  "sub":   "5b1f2f9e-1c7a-4d3e-9b8a-2f6c1d0e4a71",
   "email": "alice@switchboard.io",
   "name":  "Alice",
   "scope": ["profile", "email"],
@@ -340,6 +340,8 @@ Para fluxos com usuário autenticado (login por senha), o `OAuth2TokenCustomizer
   "exp":   1780243813
 }
 ```
+
+O `sub` é o `id` (UUID) da pessoa na tabela `users`, no login, na renovação e na troca por workspace; o nome de usuário só serve para entrar. Os logs identificam a pessoa pelo `userId` e nunca levam nome de usuário ou e-mail; um login recusado registra só o motivo.
 
 Na troca de token por workspace, entram também `workspace_id` e `role`.
 

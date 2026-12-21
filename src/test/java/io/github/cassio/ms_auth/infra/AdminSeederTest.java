@@ -48,7 +48,7 @@ class AdminSeederTest {
     @Test
     void shouldUpdateTheExistingAdminAndKeepItsOtherData() {
         var current = userRepository.findByUsername("root-admin").orElseThrow();
-        userRepository.update(new AuthUser("root-admin", passwordEncoder.encode("old-password"),
+        userRepository.update(new AuthUser(current.id(), "root-admin", passwordEncoder.encode("old-password"),
                 "root@example.com", "Root", false, List.of("ROLE_USER", "ROLE_AUDITOR")));
 
         seeder.seed();

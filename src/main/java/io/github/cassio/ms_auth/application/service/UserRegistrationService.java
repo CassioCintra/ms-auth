@@ -21,17 +21,18 @@ public class UserRegistrationService implements CreateUserUseCase {
 
     @Override
     public UserCreatedView create(CreateUserCommand command) {
-        log.debug("Checking username and e-mail availability [username={}]", command.username());
+        log.debug("Checking username and e-mail availability");
         if (userRepository.existsByUsername(command.username())) {
-            log.warn("Registration refused, username already in use [username={}]", command.username());
+            log.warn("Registration refused, username already in use");
             throw UserAlreadyExistsException.usernameInUse();
         }
         userRepository.findByEmail(command.email()).ifPresent(existing -> {
-            log.warn("Registration refused, email already in use [username={}]", command.username());
+            log.warn("Registration refused, email already in use");
             throw UserAlreadyExistsException.emailInUse();
         });
 
         AuthUser user = new AuthUser(
+            null,
             command.username(),
             passwordEncoder.encode(command.password()),
             command.email(),
@@ -39,8 +40,8 @@ public class UserRegistrationService implements CreateUserUseCase {
             true,
             List.of("ROLE_USER")
         );
-        userRepository.save(user);
+        var saved = userRepository.save(user);
 
-        return new UserCreatedView(user.username(), user.email());
+        return new UserCreatedView(saved.id(), saved.username(), saved.email());
     }
 }

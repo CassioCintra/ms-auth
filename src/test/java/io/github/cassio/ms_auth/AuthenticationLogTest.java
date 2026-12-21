@@ -2,6 +2,7 @@ package io.github.cassio.ms_auth;
 
 import com.jayway.jsonpath.JsonPath;
 import io.github.cassio.ms_auth.application.port.in.CreateUserUseCase;
+import io.github.cassio.ms_auth.application.port.out.UserRepository;
 import io.github.cassio.ms_auth.application.port.in.CreateUserUseCase.CreateUserCommand;
 import io.github.cassio.ms_auth.config.PasswordGrantToken;
 import org.junit.jupiter.api.Test;
@@ -38,6 +39,7 @@ class AuthenticationLogTest {
 
     @Autowired MockMvc mockMvc;
     @Autowired CreateUserUseCase createUserUseCase;
+    @Autowired UserRepository userRepository;
 
     @Test
     void shouldIdentifyRequestsHandledBySpringSecurity(CapturedOutput output) throws Exception {
@@ -52,12 +54,14 @@ class AuthenticationLogTest {
     }
 
     @Test
-    void shouldLogTheLogin(CapturedOutput output) throws Exception {
+    void shouldLogTheLoginWithTheUserId(CapturedOutput output) throws Exception {
         var username = createUser();
+        var userId = userIdOf(username);
 
         mockMvc.perform(login(username, PASSWORD));
 
-        assertThat(output).contains("Login succeeded [username=" + username + "]").doesNotContain(PASSWORD);
+        assertThat(output).contains("Login succeeded [userId=" + userId + "]")
+            .doesNotContain(PASSWORD, "Login succeeded [username=");
     }
 
     @Test
@@ -67,8 +71,8 @@ class AuthenticationLogTest {
         mockMvc.perform(login(username, "wrong-password"));
 
         assertThat(output)
-            .contains("Login refused [username=" + username + ", error=BadCredentialsException]")
-            .doesNotContain("Login succeeded", "wrong-password");
+            .contains("Login refused [error=BadCredentialsException]")
+            .doesNotContain("Login succeeded", "wrong-password", "Login refused [username=");
     }
 
     @Test
@@ -76,7 +80,7 @@ class AuthenticationLogTest {
         mockMvc.perform(login("someone@example.com", "wrong-password"));
 
         assertThat(output)
-            .contains("Login refused [username=<email>, error=BadCredentialsException]")
+            .contains("Login refused [error=BadCredentialsException]")
             .doesNotContain("someone@example.com");
     }
 
@@ -121,10 +125,11 @@ class AuthenticationLogTest {
     }
 
     @Test
-    void shouldNotLogTheEmailOfTheUser(CapturedOutput output) {
+    void shouldLogTheNewUserByIdOnly(CapturedOutput output) {
         var username = createUser();
 
-        assertThat(output).contains("User persisted [username=" + username).doesNotContain("@example.com");
+        assertThat(output).contains("User persisted [userId=" + userIdOf(username))
+            .doesNotContain("@example.com", username);
     }
 
     @Test
@@ -137,13 +142,15 @@ class AuthenticationLogTest {
                 {"username": "%s", "email": "%s@example.com", "password": "password-123", "fullName": "Ana Silva"}
                 """.formatted(username, username)));
 
+        var userId = userIdOf(username);
         assertThat(messagesOf(output, "trace-register"))
             .startsWith(
                 "→ POST /auth/register",
-                "Registering user [username=" + username + "]",
-                "Checking username and e-mail availability [username=" + username + "]",
-                "User persisted [username=" + username + ", roles=[ROLE_USER]]",
-                "User registered [username=" + username + "]")
+                "Registering user",
+                "Checking username and e-mail availability",
+                "User persisted [userId=" + userId + ", roles=[ROLE_USER]]",
+                "User registered [userId=" + userId + "]")
+            .noneMatch(message -> message.contains(username))
             .last().asString().startsWith("← POST /auth/register [Status:201");
     }
 
@@ -152,6 +159,10 @@ class AuthenticationLogTest {
             .filter(line -> line.contains("[" + correlator + "]"))
             .map(line -> line.substring(line.indexOf(" - ") + 3))
             .toList();
+    }
+
+    private String userIdOf(String username) {
+        return userRepository.findByUsername(username).orElseThrow().id().toString();
     }
 
     private String createUser() {

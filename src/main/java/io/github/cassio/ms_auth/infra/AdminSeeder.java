@@ -36,12 +36,12 @@ public class AdminSeeder {
                 existing -> {
                     var authorities = new LinkedHashSet<>(existing.authorities());
                     authorities.add(ADMIN_ROLE);
-                    userRepository.update(new AuthUser(existing.username(), password, existing.email(),
+                    userRepository.update(new AuthUser(existing.id(), existing.username(), password, existing.email(),
                             existing.fullName(), true, List.copyOf(authorities)));
                     log.info("Bootstrap admin updated [username={}]", admin.username());
                 },
                 () -> {
-                    userRepository.save(new AuthUser(admin.username(), password, null, null, true,
+                    userRepository.save(new AuthUser(null, admin.username(), password, null, null, true,
                             List.of("ROLE_USER", ADMIN_ROLE)));
                     log.info("Bootstrap admin created [username={}]", admin.username());
                 });

@@ -20,18 +20,18 @@ public class UserController {
     @PostMapping("/auth/register")
     @ResponseStatus(HttpStatus.CREATED)
     public UserCreatedResponse register(@Valid @RequestBody RegisterUserRequest request) {
-        log.info("Registering user [username={}]", request.username());
+        log.info("Registering user");
         UserCreatedResponse response = toResponse(createUserUseCase.create(toCommand(request)));
-        log.info("User registered [username={}]", response.username());
+        log.info("User registered [userId={}]", response.id());
         return response;
     }
 
     @PostMapping("/auth/users")
     @ResponseStatus(HttpStatus.CREATED)
     public UserCreatedResponse createFromInvite(@Valid @RequestBody RegisterUserRequest request) {
-        log.info("Creating invited user [username={}]", request.username());
+        log.info("Creating invited user");
         UserCreatedResponse response = toResponse(createUserUseCase.create(toCommand(request)));
-        log.info("Invited user created [username={}]", response.username());
+        log.info("Invited user created [userId={}]", response.id());
         return response;
     }
 
@@ -40,6 +40,6 @@ public class UserController {
     }
 
     private UserCreatedResponse toResponse(CreateUserUseCase.UserCreatedView view) {
-        return new UserCreatedResponse(view.username(), view.email());
+        return new UserCreatedResponse(view.id(), view.username(), view.email());
     }
 }

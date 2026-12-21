@@ -71,13 +71,15 @@ class UserPersistenceAdapterTest {
     @Test
     void shouldSaveUserWithAuthorities() {
         AuthUser user = new AuthUser(
-            "carol_test", "hashed", "carol_test@example.com", "Carol Test", true,
+            null, "carol_test", "hashed", "carol_test@example.com", "Carol Test", true,
             List.of("ROLE_USER", "ROLE_AUTH_ADMIN"));
 
-        sut.save(user);
+        var returned = sut.save(user);
 
         Optional<UserEntity> saved = userJpaRepository.findByUsername("carol_test");
         assertThat(saved).isPresent();
+        assertThat(returned.id()).isEqualTo(saved.get().getId());
+        assertThat(sut.findById(returned.id())).map(AuthUser::username).contains("carol_test");
         assertThat(saved.get().getAuthorities())
             .containsExactlyInAnyOrder("ROLE_USER", "ROLE_AUTH_ADMIN");
     }
@@ -98,7 +100,7 @@ class UserPersistenceAdapterTest {
     }
 
     private AuthUser user(String username, String email) {
-        return new AuthUser(username, "hashed", email, "Dave Test", true, List.of("ROLE_USER"));
+        return new AuthUser(null, username, "hashed", email, "Dave Test", true, List.of("ROLE_USER"));
     }
 
     private UserEntity buildEntity(String username, String email, String... roles) {
