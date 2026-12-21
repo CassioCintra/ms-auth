@@ -60,6 +60,6 @@ public class UserEntity {
     }
 
     public AuthUser toDomain() {
-        return new AuthUser(username, password, email, fullName, enabled, List.copyOf(authorities));
+        return new AuthUser(id, username, password, email, fullName, enabled, List.copyOf(authorities));
     }
 }

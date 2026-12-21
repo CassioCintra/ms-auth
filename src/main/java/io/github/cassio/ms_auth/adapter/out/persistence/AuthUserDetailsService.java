@@ -21,12 +21,12 @@ public class AuthUserDetailsService implements UserDetailsService {
     @Override
     public UserDetails loadUserByUsername(String usernameOrEmail) throws UsernameNotFoundException {
         return find(usernameOrEmail)
-            .map(user -> User.withUsername(user.username())
+            .map(user -> User.withUsername(user.id().toString())
                 .password(user.password())
                 .disabled(!user.enabled())
                 .authorities(user.authorities().toArray(String[]::new))
                 .build())
-            .orElseThrow(() -> new UsernameNotFoundException("User not found: " + usernameOrEmail));
+            .orElseThrow(() -> new UsernameNotFoundException("User not found"));
     }
 
     private Optional<AuthUser> find(String usernameOrEmail) {

@@ -17,6 +17,8 @@ import org.springframework.security.oauth2.server.authorization.token.OAuth2Toke
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.UUID;
+
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -33,6 +35,8 @@ class UserControllerTest {
     @MockitoBean JdbcTemplate jdbcTemplate;
     @MockitoBean OAuth2TokenCustomizer<JwtEncodingContext> tokenCustomizer;
 
+    private static final UUID JOHN = UUID.fromString("5b1f2f9e-1c7a-4d3e-9b8a-2f6c1d0e4a71");
+
     private static final String VALID_BODY = """
         {"username":"john","email":"john@example.com","password":"secret123","fullName":"John Doe"}
         """;
@@ -40,12 +44,13 @@ class UserControllerTest {
     @Test
     void shouldReturn201WhenRegisteringNewUser() throws Exception {
         given(createUserUseCase.create(any(CreateUserCommand.class)))
-            .willReturn(new UserCreatedView("john", "john@example.com"));
+            .willReturn(new UserCreatedView(JOHN, "john", "john@example.com"));
 
         mvc.perform(post("/auth/register").with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(VALID_BODY))
             .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.id").value(JOHN.toString()))
             .andExpect(jsonPath("$.username").value("john"))
             .andExpect(jsonPath("$.email").value("john@example.com"));
     }
@@ -76,7 +81,7 @@ class UserControllerTest {
     @WithMockUser(authorities = "SCOPE_users:admin")
     void shouldReturn201WhenCreatingUserFromInvite() throws Exception {
         given(createUserUseCase.create(any(CreateUserCommand.class)))
-            .willReturn(new UserCreatedView("john", "john@example.com"));
+            .willReturn(new UserCreatedView(JOHN, "john", "john@example.com"));
 
         mvc.perform(post("/auth/users").with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)

@@ -1,3 +1,5 @@
 package io.github.cassio.ms_auth.adapter.in.web.user.response;
 
-public record UserCreatedResponse(String username, String email) {}
+import java.util.UUID;
+
+public record UserCreatedResponse(UUID id, String username, String email) {}

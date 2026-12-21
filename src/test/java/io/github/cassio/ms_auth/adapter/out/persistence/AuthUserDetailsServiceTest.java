@@ -12,6 +12,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -25,13 +26,14 @@ class AuthUserDetailsServiceTest {
 
     @Test
     void shouldReturnUserDetailsWhenUserExists() {
-        var user = new AuthUser("alice", "hashed", "alice@example.com", "Alice", true,
+        var id = UUID.randomUUID();
+        var user = new AuthUser(id, "alice", "hashed", "alice@example.com", "Alice", true,
             List.of("ROLE_USER"));
         given(userRepository.findByUsername("alice")).willReturn(Optional.of(user));
 
         UserDetails details = sut.loadUserByUsername("alice");
 
-        assertThat(details.getUsername()).isEqualTo("alice");
+        assertThat(details.getUsername()).isEqualTo(id.toString());
         assertThat(details.getPassword()).isEqualTo("hashed");
         assertThat(details.getAuthorities()).extracting("authority").contains("ROLE_USER");
         assertThat(details.isEnabled()).isTrue();
@@ -43,6 +45,6 @@ class AuthUserDetailsServiceTest {
 
         assertThatThrownBy(() -> sut.loadUserByUsername("ghost"))
             .isInstanceOf(UsernameNotFoundException.class)
-            .hasMessageContaining("ghost");
+            .hasMessageNotContaining("ghost");
     }
 }

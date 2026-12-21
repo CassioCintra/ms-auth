@@ -1,5 +1,7 @@
 package io.github.cassio.ms_auth.application.port.in;
 
+import java.util.UUID;
+
 public interface CreateUserUseCase {
 
     record CreateUserCommand(
@@ -9,7 +11,7 @@ public interface CreateUserUseCase {
         String fullName
     ) {}
 
-    record UserCreatedView(String username, String email) {}
+    record UserCreatedView(UUID id, String username, String email) {}
 
     UserCreatedView create(CreateUserCommand command);
 }

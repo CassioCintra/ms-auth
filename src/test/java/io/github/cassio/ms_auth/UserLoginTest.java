@@ -50,11 +50,13 @@ class UserLoginTest {
     @MockitoSpyBean UserRepository userRepository;
 
     private String username;
+    private String userId;
 
     @BeforeEach
     void createUser() {
         username = "user-" + UUID.randomUUID();
-        createUserUseCase.create(new CreateUserCommand(username, username + "@example.com", PASSWORD, "Ana Silva"));
+        userId = createUserUseCase.create(new CreateUserCommand(username, username + "@example.com", PASSWORD, "Ana Silva"))
+                .id().toString();
     }
 
     @Test
@@ -66,7 +68,7 @@ class UserLoginTest {
                 .andReturn().getResponse().getContentAsString();
 
         var accessToken = jwtDecoder.decode(JsonPath.read(tokens, "$.access_token"));
-        assertThat(accessToken.getSubject()).isEqualTo(username);
+        assertThat(accessToken.getSubject()).isEqualTo(userId);
         assertThat(accessToken.getClaimAsString("email")).isEqualTo(username + "@example.com");
         assertThat(accessToken.getClaimAsString("name")).isEqualTo("Ana Silva");
         assertThat(accessToken.getClaimAsStringList("scope")).containsExactlyInAnyOrder("profile", "email");
@@ -82,7 +84,7 @@ class UserLoginTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        assertThat(jwtDecoder.decode(JsonPath.read(tokens, "$.access_token")).getSubject()).isEqualTo(username);
+        assertThat(jwtDecoder.decode(JsonPath.read(tokens, "$.access_token")).getSubject()).isEqualTo(userId);
     }
 
     @Test
@@ -104,8 +106,9 @@ class UserLoginTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        assertThat(jwtDecoder.decode(JsonPath.read(renewed, "$.access_token")).getClaimAsString("email"))
-                .isEqualTo(username + "@example.com");
+        var renewedToken = jwtDecoder.decode(JsonPath.read(renewed, "$.access_token"));
+        assertThat(renewedToken.getSubject()).isEqualTo(userId);
+        assertThat(renewedToken.getClaimAsString("email")).isEqualTo(username + "@example.com");
     }
 
     @Test
@@ -155,7 +158,7 @@ class UserLoginTest {
         mockMvc.perform(login(username, PASSWORD)).andExpect(status().isOk());
 
         var attributes = jdbcTemplate.queryForObject(
-                "SELECT attributes FROM oauth2_authorization WHERE principal_name = ?", String.class, username);
+                "SELECT attributes FROM oauth2_authorization WHERE principal_name = ?", String.class, userId);
         assertThat(attributes).doesNotContain("$2a$", PASSWORD);
     }
 

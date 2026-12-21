@@ -16,6 +16,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
@@ -33,9 +34,16 @@ class UserRegistrationServiceTest {
         var command = new CreateUserCommand("john", "john@example.com", "secret123", "John Doe");
         given(userRepository.findByEmail("john@example.com")).willReturn(Optional.empty());
         given(passwordEncoder.encode("secret123")).willReturn("hashed");
+        var id = java.util.UUID.randomUUID();
+        given(userRepository.save(any())).willAnswer(call -> {
+            AuthUser user = call.getArgument(0);
+            return new AuthUser(id, user.username(), user.password(), user.email(), user.fullName(), user.enabled(),
+                user.authorities());
+        });
 
         CreateUserUseCase.UserCreatedView result = sut.create(command);
 
+        assertThat(result.id()).isEqualTo(id);
         assertThat(result.username()).isEqualTo("john");
         assertThat(result.email()).isEqualTo("john@example.com");
         then(userRepository).should().save(argThat(u ->
@@ -48,7 +56,7 @@ class UserRegistrationServiceTest {
     void shouldThrowWhenEmailAlreadyExists() {
         var command = new CreateUserCommand("john", "john@example.com", "secret123", "John Doe");
         given(userRepository.findByEmail("john@example.com"))
-            .willReturn(Optional.of(new AuthUser("john", "hashed", "john@example.com", "John Doe", true, java.util.List.of())));
+            .willReturn(Optional.of(new AuthUser(null, "john", "hashed", "john@example.com", "John Doe", true, java.util.List.of())));
 
         assertThatThrownBy(() -> sut.create(command))
             .isInstanceOf(UserAlreadyExistsException.class)

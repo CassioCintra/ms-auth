@@ -21,7 +21,7 @@ public class AuthenticationEventLogger {
     void onSuccess(AuthenticationSuccessEvent event) {
         switch (event.getAuthentication()) {
             case UsernamePasswordAuthenticationToken login ->
-                log.info("Login succeeded [username={}]", singleLine(login.getName()));
+                log.info("Login succeeded [userId={}]", singleLine(login.getName()));
             case OAuth2TokenRevocationAuthenticationToken revocation ->
                 log.info("Token revoked [clientId={}]", singleLine(revocation.getName()));
             default -> { }
@@ -35,7 +35,7 @@ public class AuthenticationEventLogger {
         var error = errorOf(event.getException());
         switch (event.getAuthentication()) {
             case UsernamePasswordAuthenticationToken login ->
-                log.warn("Login refused [username={}, error={}]", withoutEmail(login.getName()), error);
+                log.warn("Login refused [error={}]", error);
             case OAuth2ClientAuthenticationToken client ->
                 log.warn("Client authentication refused [clientId={}, error={}]", singleLine(client.getName()), error);
             case OAuth2AuthorizationGrantAuthenticationToken grant ->
@@ -50,10 +50,6 @@ public class AuthenticationEventLogger {
             return singleLine(oauth2.getError().getErrorCode());
         }
         return exception.getClass().getSimpleName();
-    }
-
-    private static String withoutEmail(String username) {
-        return username.contains("@") ? "<email>" : singleLine(username);
     }
 
     private static String singleLine(String value) {
