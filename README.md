@@ -382,8 +382,7 @@ server:
 
 ### No cluster
 
-As variáveis que não são segredo ficam em `k8s/common.env` e são publicadas junto com a imagem. Para mudar só um valor, use um commit
-`fix` ou `feat`; os outros tipos não geram versão. Senhas, secrets e a chave de assinatura vêm dos Secrets do cluster.
+As variáveis que não são segredo ficam em `k8s/common.env`. Para mudar só um valor, faça o merge na `main` com um commit `chore` (não gera versão) e rode o job `deploy` do Jenkins com o serviço e a versão em branco. Todo deploy, automático ou manual, usa as variáveis da `main` daquele momento. Senhas, secrets e a chave de assinatura vêm dos Secrets do cluster.
 
 ## Testes
 
